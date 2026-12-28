@@ -104,7 +104,6 @@ f vdk_app_buat(kapasitas_komponen: angka, kapasitas_state: angka, kapasitas_depe
         _w23s := mem::tulis_u64(slot_ptr, 16, 0)
         slot = slot + 1
     }
-
     canvas := kg_buat(lebar, tinggi)
     kalau (canvas == 0 or canvas < 0) {
         _free0 := mem::bebas(app, ukuran)
@@ -116,6 +115,7 @@ f vdk_app_buat(kapasitas_komponen: angka, kapasitas_state: angka, kapasitas_depe
     _w27 := mem::tulis_u64(resource, 16, 2)
     _w28 := mem::tulis_u64(resource, 24, 1)
     _w29a := mem::tulis_u64(app, 72, 1)
+    _native_pool_initial := mem::tulis_u64(app, 188, 0)
     balik app
 }
 

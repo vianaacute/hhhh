@@ -8,6 +8,7 @@ masukan "renderer.vu"
 masukan "events.vu"
 masukan "input.vu"
 masukan "layout.vu"
+masukan "native_render.vu"
 
 f ui_versi_sdk() hasil teks {
     balik "vueui-1.5.0-dev"

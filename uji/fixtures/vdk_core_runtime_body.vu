@@ -1,7 +1,6 @@
 f uji_layout_phase3() hasil angka {
     gagal_layout := 0
     app_layout_test := vdk_app_buat(8, 8, 16, 4, 64, 64)
-
     layout_root_test := vdk_component_buat(app_layout_test, 0, 1, 0, 0, 64, 64, 0)
     layout_child_test := vdk_component_buat(app_layout_test, layout_root_test, 2, 8, 8, 16, 16, 0)
     layout_nested_test := vdk_component_buat(app_layout_test, layout_child_test, 3, 0, 0, 16, 16, 0)
@@ -473,6 +472,29 @@ fu() hasil angka {
     } kalau tidak {
         gagal = gagal + 1
         arus::baris("FAIL:VDK-EVENT-06")
+    }
+
+    app_native := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    start_native := vdk_app_mulai(app_native)
+    init_native := vdk_native_init(app_native)
+    begin_native := vdk_native_begin_frame(app_native)
+    clear_native := vdk_native_clear(app_native, 0)
+    rect_native := vdk_native_rect(app_native, 8, 8, 16, 16, 16711680, 255)
+    text_native := vdk_native_text(app_native, 20, 20, 65, 16777215, 255, 1)
+    frame_native := vdk_native_frame(app_native)
+    pixel_native := mem::baca_u64(vdk_app_pixel_buffer(app_native), (10 * 64 + 10) * 8)
+    text_pixel_native := mem::baca_u64(vdk_app_pixel_buffer(app_native), (21 * 64 + 21) * 8)
+    kalau (start_native == 1 and init_native == 1 and begin_native == 1 and clear_native == 1 and rect_native == 1 and text_native == 1 and frame_native == 1 and pixel_native == 16711680 and text_pixel_native == 16777215) {
+        arus::baris("OK:VDK-NATIVE-01 software direct frame primitives")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-NATIVE-01")
+        arus::baris(pixel_native)
+    }
+    close_native := vdk_app_tutup(app_native)
+    kalau (close_native != 1) {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-NATIVE-02 shutdown")
     }
 
     layout_phase_result := uji_layout_phase3()
