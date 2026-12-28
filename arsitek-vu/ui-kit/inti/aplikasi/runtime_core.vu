@@ -46,6 +46,7 @@ f vdk_app_buat(kapasitas_komponen: angka, kapasitas_state: angka, kapasitas_depe
     ukuran = ukuran + kapasitas_state * 32
     ukuran = ukuran + kapasitas_dependensi * 24
     ukuran = ukuran + kapasitas_resource * 32
+    ukuran = ukuran + 112 + kapasitas_dependensi * 72 + 16 * 24
     app := mem::alok(ukuran)
     kalau (app == 0 atau app < 0) {
         balik 0
@@ -77,18 +78,44 @@ f vdk_app_buat(kapasitas_komponen: angka, kapasitas_state: angka, kapasitas_depe
     _w20 := mem::tulis_u64(app, 152, 0)
     _w21 := mem::tulis_u64(app, 160, ukuran)
     _w22 := mem::tulis_u64(app, 168, 0)
+    event_pool := resource + kapasitas_resource * 32
+    _w23a := mem::tulis_u64(app, 176, event_pool)
+    _w23b := mem::tulis_u64(app, 184, kapasitas_dependensi)
+    _w23c := mem::tulis_u64(event_pool, 0, 0)
+    _w23d := mem::tulis_u64(event_pool, 8, 1)
+    _w23e := mem::tulis_u64(event_pool, 16, 1)
+    _w23f := mem::tulis_u64(event_pool, 24, 0)
+    _w23g := mem::tulis_u64(event_pool, 32, 0)
+    _w23h := mem::tulis_u64(event_pool, 40, 0)
+    _w23i := mem::tulis_u64(event_pool, 48, 0)
+    _w23j := mem::tulis_u64(event_pool, 56, 0)
+    _w23k := mem::tulis_u64(event_pool, 64, 0)
+    _w23l := mem::tulis_u64(event_pool, 72, 0)
+    _w23m := mem::tulis_u64(event_pool, 80, 0)
+    _w23n := mem::tulis_u64(event_pool, 88, 0)
+    _w23o := mem::tulis_u64(event_pool, 96, 0)
+    _w23p := mem::tulis_u64(event_pool, 104, 0)
+    pointer_slots := event_pool + 112 + kapasitas_dependensi * 72
+    slot := 0
+    selama (slot < 16) {
+        slot_ptr := pointer_slots + slot * 24
+        _w23q := mem::tulis_u64(slot_ptr, 0, 0)
+        _w23r := mem::tulis_u64(slot_ptr, 8, 0)
+        _w23s := mem::tulis_u64(slot_ptr, 16, 0)
+        slot = slot + 1
+    }
 
     canvas := kg_buat(lebar, tinggi)
     kalau (canvas == 0 or canvas < 0) {
         _free0 := mem::bebas(app, ukuran)
         balik 0
     }
-    _w23 := mem::tulis_u64(app, 88, canvas)
-    _w24 := mem::tulis_u64(resource, 0, canvas)
-    _w25 := mem::tulis_u64(resource, 8, 32)
-    _w26 := mem::tulis_u64(resource, 16, 2)
-    _w27 := mem::tulis_u64(resource, 24, 1)
-    _w28 := mem::tulis_u64(app, 72, 1)
+    _w24 := mem::tulis_u64(app, 88, canvas)
+    _w25 := mem::tulis_u64(resource, 0, canvas)
+    _w26 := mem::tulis_u64(resource, 8, 32)
+    _w27 := mem::tulis_u64(resource, 16, 2)
+    _w28 := mem::tulis_u64(resource, 24, 1)
+    _w29a := mem::tulis_u64(app, 72, 1)
     balik app
 }
 
@@ -267,6 +294,7 @@ f vdk_app_tutup(app: angka) hasil angka {
     kalau (_vdk_app_valid(app) == 0) {
         balik 0
     }
+    _ev0 := _vdk_event_tutup(app)
     _c2 := _vdk_component_tutup_semua(app)
     _w37 := mem::tulis_u64(app, 8, 4)
     jumlah := mem::baca_u64(app, 72)

@@ -1,4 +1,5 @@
 masukan <mem>
+masukan "../../../../stdlib/ui/hit_kotak.vu"
 
 f _vdk_component_ptr(app: angka, id: angka) hasil angka {
     kalau (_vdk_app_valid(app) == 0 or id < 1) {
@@ -20,6 +21,7 @@ f _vdk_component_di_bawah(app: angka, id: angka, leluhur: angka) hasil angka {
         kalau (saat_ini == leluhur) {
             balik 1
         }
+
         node := _vdk_component_ptr(app, saat_ini)
         kalau (node == 0) {
             balik 0
@@ -169,6 +171,8 @@ f vdk_component_buat(app: angka, parent_id: angka, jenis: angka, x: angka, y: an
     _w19 := mem::tulis_u64(node, 112, 0)
     _w20 := mem::tulis_u64(node, 120, 0)
     _w21 := mem::tulis_u64(node, 128, 3158064)
+    _w21a := mem::tulis_u64(node, 136, 1)
+    _w21b := mem::tulis_u64(node, 144, 1)
 
     kalau (parent_id == 0) {
         _w22 := mem::tulis_u64(app, 168, id)
@@ -346,6 +350,7 @@ f vdk_component_hapus(app: angka, id: angka) hasil angka {
         kandidat := _vdk_component_ptr(app, i)
         status := mem::baca_u64(kandidat, 40)
         kalau (status != 3 and _vdk_component_di_bawah(app, i, id) == 1) {
+            _ev0 := _vdk_event_hapus_komponen(app, i)
             _s0 := _vdk_state_lepas_komponen(app, i)
             _w34 := mem::tulis_u64(kandidat, 40, 3)
             _w35 := mem::tulis_u64(kandidat, 104, 0)
@@ -360,4 +365,75 @@ f vdk_component_hapus(app: angka, id: angka) hasil angka {
     }
     _g11 := _vdk_app_galat(app, 0)
     balik 1
+}
+
+f vdk_component_menerima_masukan(app: angka, id: angka, menerima: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or (menerima != 0 and menerima != 1)) {
+        balik 0
+    }
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) == 3) {
+        _g12 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    _w38 := mem::tulis_u64(node, 136, menerima)
+    kalau (mem::baca_u64(node, 40) == 1) {
+        _w39 := mem::tulis_u64(node, 104, 1)
+    }
+    balik 1
+}
+
+f vdk_component_terlihat(app: angka, id: angka, terlihat: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or (terlihat != 0 and terlihat != 1)) {
+        balik 0
+    }
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) == 3) {
+        _g13 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    _w40 := mem::tulis_u64(node, 144, terlihat)
+    kalau (mem::baca_u64(node, 40) == 1) {
+        _w41 := mem::tulis_u64(node, 104, 1)
+    }
+    balik 1
+}
+
+f _vdk_component_terlihat_aktif(app: angka, id: angka) hasil angka {
+    saat_ini := id
+    jumlah := mem::baca_u64(app, 24)
+    langkah := 0
+    selama (saat_ini != 0 and langkah <= jumlah) {
+        node := _vdk_component_ptr(app, saat_ini)
+        kalau (node == 0 or mem::baca_u64(node, 40) != 1 or mem::baca_u64(node, 144) != 1) {
+            balik 0
+        }
+        saat_ini = mem::baca_u64(node, 8)
+        langkah = langkah + 1
+    }
+    kalau (saat_ini != 0) {
+        balik 0
+    }
+    balik 1
+}
+
+f vdk_component_hit_test(app: angka, x: angka, y: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or mem::baca_u64(app, 8) != 1) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 24)
+    id := jumlah
+    selama (id > 0) {
+        node := _vdk_component_ptr(app, id)
+        menerima := mem::baca_u64(node, 136) == 1
+        terlihat := _vdk_component_terlihat_aktif(app, id) == 1
+        kalau (menerima and terlihat) {
+            masuk := hk_dalam_titik(x, y, mem::baca_u64(node, 48), mem::baca_u64(node, 56), mem::baca_u64(node, 64), mem::baca_u64(node, 72))
+            kalau (masuk == 1) {
+                balik id
+            }
+        }
+        id = id - 1
+    }
+    balik 0
 }

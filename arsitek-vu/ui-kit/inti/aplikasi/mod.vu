@@ -5,6 +5,8 @@ masukan "component.vu"
 masukan "state.vu"
 masukan "update.vu"
 masukan "renderer.vu"
+masukan "events.vu"
+masukan "input.vu"
 
 f ui_versi_sdk() hasil teks {
     balik "vueui-1.5.0-dev"

@@ -23,10 +23,13 @@ trap cleanup EXIT
         "$ROOT/stdlib/apk/siklus_hidup.vu" \
         "$ROOT/stdlib/berry/kanvas_gambar.vu" \
         "$ROOT/arsitek-vu/ui-kit/inti/aplikasi/runtime_core.vu" \
+        "$ROOT/stdlib/ui/hit_kotak.vu" \
         "$ROOT/arsitek-vu/ui-kit/inti/aplikasi/component.vu" \
         "$ROOT/arsitek-vu/ui-kit/inti/aplikasi/state.vu" \
         "$ROOT/arsitek-vu/ui-kit/inti/aplikasi/update.vu" \
         "$ROOT/arsitek-vu/ui-kit/inti/aplikasi/renderer.vu" \
+        "$ROOT/arsitek-vu/ui-kit/inti/aplikasi/events.vu" \
+        "$ROOT/arsitek-vu/ui-kit/inti/aplikasi/input.vu" \
         "$ROOT/arsitek-vu/ui-kit/inti/aplikasi/mod.vu" \
         "$ROOT/uji/fixtures/vdk_core_runtime_body.vu"
     do

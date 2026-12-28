@@ -1,0 +1,538 @@
+masukan <mem>
+
+f _vdk_event_pool(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(app, 176)
+}
+
+f _vdk_event_listener_ptr(app: angka, indeks: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kapasitas := mem::baca_u64(app, 184)
+    kalau (pool == 0 or indeks < 1 or indeks > kapasitas) {
+        balik 0
+    }
+    balik pool + 112 + (indeks - 1) * 72
+}
+
+f _vdk_event_entri_salinkan(app: angka, dari: angka, ke: angka) hasil angka {
+    src := _vdk_event_listener_ptr(app, dari)
+    dst := _vdk_event_listener_ptr(app, ke)
+    i := 0
+    selama (i < 9) {
+        nilai := mem::baca_u64(src, i * 8)
+        _w0 := mem::tulis_u64(dst, i * 8, nilai)
+        i = i + 1
+    }
+    balik 1
+}
+
+f _vdk_event_entri_kosongkan(app: angka, indeks: angka) hasil angka {
+    entri := _vdk_event_listener_ptr(app, indeks)
+    i := 0
+    selama (i < 9) {
+        _w0 := mem::tulis_u64(entri, i * 8, 0)
+        i = i + 1
+    }
+    balik 1
+}
+
+f _vdk_event_jenis_sah(jenis: angka) hasil angka {
+    kalau (jenis < 1) {
+        balik 0
+    }
+    kalau (jenis > 15) {
+        balik 0
+    }
+    balik 1
+}
+
+f _vdk_event_state_sah(app: angka, state_id: angka) hasil angka {
+    state := _vdk_state_ptr(app, state_id)
+    kalau (state == 0) {
+        balik 0
+    }
+    kalau (mem::baca_u64(state, 24) != 1) {
+        balik 0
+    }
+    balik 1
+}
+
+f _vdk_event_daftar(app: angka, component_id: angka, jenis: angka, aksi: angka, argumen0: angka, argumen1: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    kalau (_vdk_event_jenis_sah(jenis) == 0) {
+        balik 0
+    }
+    status_app := mem::baca_u64(app, 8)
+    node := _vdk_component_ptr(app, component_id)
+    kalau (status_app != 0) {
+        kalau (status_app != 1) {
+            kalau (status_app != 2) {
+                _g0 := _vdk_app_galat(app, 5)
+                balik 0
+            }
+        }
+    }
+    kalau (node == 0) {
+        _g0a := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    kalau (mem::baca_u64(node, 40) == 3) {
+        _g0 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    kalau (aksi < 1 or aksi > 6) {
+        _g1 := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    pool := _vdk_event_pool(app)
+    kapasitas := mem::baca_u64(app, 184)
+    jumlah_aktif := mem::baca_u64(pool, 0)
+    kalau (jumlah_aktif >= kapasitas) {
+        _g3 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    tersedia := jumlah_aktif + 1
+    entri_baru := _vdk_event_listener_ptr(app, tersedia)
+    listener_id := mem::baca_u64(pool, 8)
+    _w0 := mem::tulis_u64(entri_baru, 0, listener_id)
+    _w1 := mem::tulis_u64(entri_baru, 8, component_id)
+    _w2 := mem::tulis_u64(entri_baru, 16, jenis)
+    _w3 := mem::tulis_u64(entri_baru, 24, aksi)
+    _w4 := mem::tulis_u64(entri_baru, 32, argumen0)
+    _w5 := mem::tulis_u64(entri_baru, 40, argumen1)
+    _w6 := mem::tulis_u64(entri_baru, 48, 0)
+    _w7 := mem::tulis_u64(entri_baru, 56, 1)
+    _w8 := mem::tulis_u64(entri_baru, 64, 0)
+    _w9 := mem::tulis_u64(pool, 0, jumlah_aktif + 1)
+    _w10 := mem::tulis_u64(pool, 8, listener_id + 1)
+    _g5 := _vdk_app_galat(app, 0)
+    balik listener_id
+}
+
+f vdk_event_on_state_set(app: angka, component_id: angka, jenis: angka, state_id: angka, nilai: angka) hasil angka {
+    kalau (_vdk_event_state_sah(app, state_id) == 0) {
+        _g12 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    balik _vdk_event_daftar(app, component_id, jenis, 1, state_id, nilai)
+}
+
+f vdk_event_on_state_add(app: angka, component_id: angka, jenis: angka, state_id: angka, delta: angka) hasil angka {
+    kalau (_vdk_event_state_sah(app, state_id) == 0) {
+        _g13 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    balik _vdk_event_daftar(app, component_id, jenis, 2, state_id, delta)
+}
+
+f vdk_event_on_cancel(app: angka, component_id: angka, jenis: angka) hasil angka {
+    balik _vdk_event_daftar(app, component_id, jenis, 3, 0, 0)
+}
+
+f vdk_event_on_stop_propagation(app: angka, component_id: angka, jenis: angka) hasil angka {
+    balik _vdk_event_daftar(app, component_id, jenis, 4, 0, 0)
+}
+
+f vdk_event_on_prevent_default(app: angka, component_id: angka, jenis: angka) hasil angka {
+    balik _vdk_event_daftar(app, component_id, jenis, 5, 0, 0)
+}
+
+f vdk_event_on_callback(app: angka, component_id: angka, jenis: angka, callback_id: angka, argumen0: angka, argumen1: angka) hasil angka {
+    kalau (callback_id < 1 or callback_id > 5) {
+        _g14 := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    listener_id := _vdk_event_daftar(app, component_id, jenis, 6, callback_id, argumen0)
+    kalau (listener_id <= 0) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(_vdk_event_pool(app), 0)
+    i := 1
+    selama (i <= jumlah) {
+        entri := _vdk_event_listener_ptr(app, i)
+        kalau (mem::baca_u64(entri, 0) == listener_id) {
+            _w_callback_arg := mem::tulis_u64(entri, 48, argumen1)
+            balik listener_id
+        }
+        i = i + 1
+    }
+    balik 0
+}
+
+f vdk_event_on_callback_state_set(app: angka, component_id: angka, jenis: angka, state_id: angka, nilai: angka) hasil angka {
+    kalau (_vdk_event_state_sah(app, state_id) == 0) {
+        _g15 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    balik vdk_event_on_callback(app, component_id, jenis, 1, state_id, nilai)
+}
+
+f vdk_event_on_callback_state_add(app: angka, component_id: angka, jenis: angka, state_id: angka, delta: angka) hasil angka {
+    kalau (_vdk_event_state_sah(app, state_id) == 0) {
+        _g16 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    balik vdk_event_on_callback(app, component_id, jenis, 2, state_id, delta)
+}
+
+f vdk_event_off(app: angka, listener_id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or listener_id < 1) {
+        balik 0
+    }
+    pool := _vdk_event_pool(app)
+    jumlah := mem::baca_u64(pool, 0)
+    i := 1
+    selama (i <= jumlah) {
+        entri := _vdk_event_listener_ptr(app, i)
+        aktif := mem::baca_u64(entri, 56) == 1
+        sama := mem::baca_u64(entri, 0) == listener_id
+        kalau (aktif and sama) {
+            geser := i
+            selama (geser < jumlah) {
+                _mv2 := _vdk_event_entri_salinkan(app, geser + 1, geser)
+                geser = geser + 1
+            }
+            _zero0 := _vdk_event_entri_kosongkan(app, jumlah)
+            _w11 := mem::tulis_u64(pool, 0, jumlah - 1)
+            _g6 := _vdk_app_galat(app, 0)
+            balik 1
+        }
+        i = i + 1
+    }
+    _g7 := _vdk_app_galat(app, 9)
+    balik 0
+}
+
+f _vdk_event_callback(app: angka, entri: angka) hasil angka {
+    aksi := mem::baca_u64(entri, 24)
+    pool := _vdk_event_pool(app)
+    kalau (aksi == 6) {
+        callback_id := mem::baca_u64(entri, 32)
+        callback_arg0 := mem::baca_u64(entri, 40)
+        callback_arg1 := mem::baca_u64(entri, 48)
+        kalau (callback_id == 1) {
+            ubah := vdk_state_set(app, callback_arg0, callback_arg1)
+            state := _vdk_state_ptr(app, callback_arg0)
+            kalau (ubah == 0 and (state == 0 or mem::baca_u64(state, 8) != callback_arg1)) {
+                _gc1 := _vdk_app_galat(app, 9)
+                balik 0
+            }
+            balik 1
+        }
+        kalau (callback_id == 2) {
+            state := _vdk_state_ptr(app, callback_arg0)
+            kalau (state == 0 or mem::baca_u64(state, 24) != 1) {
+                _gc2 := _vdk_app_galat(app, 9)
+                balik 0
+            }
+            nilai_baru := mem::baca_u64(state, 8) + callback_arg1
+            ubah := vdk_state_set(app, callback_arg0, nilai_baru)
+            kalau (ubah == 0 and mem::baca_u64(state, 8) != nilai_baru) {
+                _gc3 := _vdk_app_galat(app, 9)
+                balik 0
+            }
+            balik 1
+        }
+        kalau (callback_id == 3) {
+            _wgc3 := mem::tulis_u64(pool, 56, 1)
+            balik 1
+        }
+        kalau (callback_id == 4) {
+            _wgc4 := mem::tulis_u64(pool, 64, 1)
+            balik 1
+        }
+        kalau (callback_id == 5) {
+            _wgc5 := mem::tulis_u64(pool, 72, 1)
+            balik 1
+        }
+        _gc9 := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    kalau (aksi == 3) {
+        _w0a := mem::tulis_u64(pool, 56, 1)
+        balik 1
+    }
+    kalau (aksi == 4) {
+        _w0b := mem::tulis_u64(pool, 64, 1)
+        balik 1
+    }
+    kalau (aksi == 5) {
+        _w0c := mem::tulis_u64(pool, 72, 1)
+        balik 1
+    }
+    kalau (aksi != 1 and aksi != 2) {
+        _g8a := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    state_id := mem::baca_u64(entri, 32)
+    argumen := mem::baca_u64(entri, 40)
+    state := _vdk_state_ptr(app, state_id)
+    kalau (state == 0 or mem::baca_u64(state, 24) != 1) {
+        _g8b := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    nilai := argumen
+    kalau (aksi == 2) {
+        nilai = mem::baca_u64(state, 8) + argumen
+    }
+    ubah := vdk_state_set(app, state_id, nilai)
+    kalau (ubah == 0 and mem::baca_u64(state, 8) != nilai) {
+        _g9a := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    balik 1
+}
+
+f vdk_event_dispatch(app: angka, jenis: angka, target: angka, x: angka, y: angka, nilai: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or _vdk_event_jenis_sah(jenis) == 0) {
+        balik 0
+    }
+    kalau (mem::baca_u64(app, 8) != 1) {
+        _g10 := _vdk_app_galat(app, 2)
+        balik 0
+    }
+    node := _vdk_component_ptr(app, target)
+    kalau (node == 0 or _vdk_component_terlihat_aktif(app, target) != 1) {
+        _g11 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    pool := _vdk_event_pool(app)
+    kapasitas := mem::baca_u64(app, 184)
+    event_id := mem::baca_u64(pool, 16)
+    kalau (event_id <= 0) {
+        event_id = 1
+    }
+    _w13 := mem::tulis_u64(pool, 16, event_id + 1)
+    _w14 := mem::tulis_u64(pool, 24, event_id)
+    _w15 := mem::tulis_u64(pool, 32, jenis)
+    _w16 := mem::tulis_u64(pool, 40, target)
+    _w17 := mem::tulis_u64(pool, 48, 0)
+    _w18 := mem::tulis_u64(pool, 56, 0)
+    _w19 := mem::tulis_u64(pool, 64, 0)
+    _w20 := mem::tulis_u64(pool, 72, 0)
+    _w21 := mem::tulis_u64(pool, 80, x)
+    _w22 := mem::tulis_u64(pool, 88, y)
+    _w23 := mem::tulis_u64(pool, 96, nilai)
+    _g10a := _vdk_app_galat(app, 0)
+    jumlah_dipanggil := 0
+    callback_gagal := 0
+    current := target
+    langkah := 0
+    selama (current != 0) {
+        kalau (langkah > mem::baca_u64(app, 24)) {
+            current = 0
+        } kalau tidak {
+            _w24 := mem::tulis_u64(pool, 48, current)
+            jumlah_listener := mem::baca_u64(pool, 0)
+            i := 1
+            selama (i <= jumlah_listener) {
+                entri := _vdk_event_listener_ptr(app, i)
+                aktif := mem::baca_u64(entri, 56) == 1
+                cocok_target := mem::baca_u64(entri, 8) == current
+                cocok_jenis := mem::baca_u64(entri, 16) == jenis
+                kalau (aktif and cocok_target and cocok_jenis) {
+                    _w25 := mem::tulis_u64(entri, 64, event_id)
+                    _cb0 := _vdk_event_callback(app, entri)
+                    kalau (vdk_app_galat_terakhir(app) == 9) {
+                        callback_gagal = 1
+                        _w25a := mem::tulis_u64(pool, 64, 1)
+                        i = jumlah_listener + 1
+                    }
+                    jumlah_dipanggil = jumlah_dipanggil + 1
+                    kalau (mem::baca_u64(pool, 56) == 1) {
+                        i = jumlah_listener + 1
+                    }
+                }
+                i = i + 1
+            }
+            kalau (mem::baca_u64(pool, 64) == 1 or mem::baca_u64(pool, 56) == 1) {
+                current = 0
+            } kalau tidak {
+                node_sekarang := _vdk_component_ptr(app, current)
+                kalau (node_sekarang == 0) {
+                    current = 0
+                } kalau tidak {
+                    current = mem::baca_u64(node_sekarang, 8)
+                }
+            }
+            langkah = langkah + 1
+        }
+    }
+    kalau (callback_gagal == 1) {
+        _g10b := _vdk_app_galat(app, 9)
+    }
+    balik jumlah_dipanggil
+}
+
+f vdk_event_id_terakhir(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 24)
+}
+
+f vdk_event_jenis(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 32)
+}
+
+f vdk_event_target(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 40)
+}
+
+f vdk_event_current_target(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 48)
+}
+
+f vdk_event_x(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 80)
+}
+
+f vdk_event_y(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 88)
+}
+
+f vdk_event_nilai(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 96)
+}
+
+f vdk_event_batalkan(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0 or mem::baca_u64(pool, 24) == 0) {
+        balik 0
+    }
+    _w27 := mem::tulis_u64(pool, 56, 1)
+    balik 1
+}
+
+f vdk_event_hentikan_propagasi(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0 or mem::baca_u64(pool, 24) == 0) {
+        balik 0
+    }
+    _w28 := mem::tulis_u64(pool, 64, 1)
+    balik 1
+}
+
+f vdk_event_cegah_default(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0 or mem::baca_u64(pool, 24) == 0) {
+        balik 0
+    }
+    _w29 := mem::tulis_u64(pool, 72, 1)
+    balik 1
+}
+
+f vdk_event_dibatalkan(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 56)
+}
+
+f vdk_event_default_dicegah(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 72)
+}
+
+f vdk_event_jumlah_listener(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(pool, 0)
+}
+
+f _vdk_event_hapus_komponen(app: angka, component_id: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(pool, 0)
+    kapasitas := mem::baca_u64(app, 184)
+    i := 1
+    selama (i <= jumlah) {
+        entri := _vdk_event_listener_ptr(app, i)
+        sama := mem::baca_u64(entri, 8) == component_id
+        kalau (sama) {
+            listener_id := mem::baca_u64(entri, 0)
+            _off0 := vdk_event_off(app, listener_id)
+            jumlah = jumlah - 1
+        } kalau tidak {
+            i = i + 1
+        }
+    }
+    kalau (mem::baca_u64(pool, 104) == component_id) {
+        _w32 := mem::tulis_u64(pool, 104, 0)
+    }
+    pointer_slots := pool + 112 + kapasitas * 72
+    slot := 0
+    selama (slot < 16) {
+        slot_ptr := pointer_slots + slot * 24
+        kalau (mem::baca_u64(slot_ptr, 16) == component_id) {
+            _w33 := mem::tulis_u64(slot_ptr, 0, 0)
+            _w34 := mem::tulis_u64(slot_ptr, 8, 0)
+            _w35 := mem::tulis_u64(slot_ptr, 16, 0)
+        }
+        slot = slot + 1
+    }
+    balik 1
+}
+
+f _vdk_event_tutup(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    kapasitas := mem::baca_u64(app, 184)
+    i := 1
+    selama (i <= kapasitas) {
+        entri := _vdk_event_listener_ptr(app, i)
+        _w36 := mem::tulis_u64(entri, 56, 0)
+        i = i + 1
+    }
+    _w37 := mem::tulis_u64(pool, 0, 0)
+    _w38 := mem::tulis_u64(pool, 104, 0)
+    pointer_slots := pool + 112 + kapasitas * 72
+    slot := 0
+    selama (slot < 16) {
+        slot_ptr := pointer_slots + slot * 24
+        _w39 := mem::tulis_u64(slot_ptr, 0, 0)
+        _w40 := mem::tulis_u64(slot_ptr, 8, 0)
+        _w41 := mem::tulis_u64(slot_ptr, 16, 0)
+        slot = slot + 1
+    }
+    balik 1
+}

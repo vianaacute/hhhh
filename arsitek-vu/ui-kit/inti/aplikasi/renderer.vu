@@ -27,7 +27,7 @@ f vdk_app_render(app: angka) hasil angka {
     selama (i <= jumlah) {
         node := _vdk_component_ptr(app, i)
         status := mem::baca_u64(node, 40)
-        kalau (status == 1) {
+        kalau (status == 1 and _vdk_component_terlihat_aktif(app, i) == 1) {
             x := mem::baca_u64(node, 48)
             y := mem::baca_u64(node, 56)
             lebar := mem::baca_u64(node, 64)

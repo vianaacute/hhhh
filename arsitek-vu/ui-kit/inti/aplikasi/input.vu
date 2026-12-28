@@ -1,0 +1,170 @@
+masukan <mem>
+
+f _vdk_input_pool(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(app, 176)
+}
+
+f _vdk_input_slots(app: angka) hasil angka {
+    pool := _vdk_input_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    kapasitas := mem::baca_u64(app, 184)
+    balik pool + 112 + kapasitas * 72
+}
+
+f vdk_component_fokus(app: angka, component_id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or mem::baca_u64(app, 8) != 1) {
+        balik 0
+    }
+    node := _vdk_component_ptr(app, component_id)
+    kalau (node == 0 or mem::baca_u64(node, 136) != 1 or _vdk_component_terlihat_aktif(app, component_id) != 1) {
+        _g0 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    pool := _vdk_input_pool(app)
+    lama := mem::baca_u64(pool, 104)
+    kalau (lama == component_id) {
+        balik 1
+    }
+    kalau (lama > 0) {
+        _ev0 := vdk_event_dispatch(app, 14, lama, 0, 0, 0)
+    }
+    _w0 := mem::tulis_u64(pool, 104, component_id)
+    _ev1 := vdk_event_dispatch(app, 13, component_id, 0, 0, 0)
+    balik 1
+}
+
+f vdk_component_fokus_ambil(app: angka) hasil angka {
+    pool := _vdk_input_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 104)
+}
+
+f _vdk_input_tipe_pointer(device_kind: angka, phase: angka) hasil angka {
+    kalau (phase < 1 or phase > 4) {
+        balik 0
+    }
+    awal := 1
+    kalau (device_kind == 2) {
+        awal = 5
+    }
+    balik awal + phase - 1
+}
+
+f vdk_input_pointer(app: angka, device_kind: angka, phase: angka, pointer_id: angka, x: angka, y: angka, nilai: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or mem::baca_u64(app, 8) != 1) {
+        balik 0
+    }
+    kalau (device_kind < 1 or device_kind > 3 or phase < 1 or phase > 4 or pointer_id < 0) {
+        _g1 := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    slots := _vdk_input_slots(app)
+    slot := 0
+    tersedia := 0
+    cocok := 0
+    i := 0
+    selama (i < 16) {
+        entri := slots + i * 24
+        aktif := mem::baca_u64(entri, 0) == device_kind + 1
+        sama_id := mem::baca_u64(entri, 8) == pointer_id
+        kalau (aktif and sama_id) {
+            cocok = i + 1
+        }
+        kalau (mem::baca_u64(entri, 0) == 0 and tersedia == 0) {
+            tersedia = i + 1
+        }
+        i = i + 1
+    }
+    target := 0
+    kalau (phase == 1) {
+        kalau (cocok != 0) {
+            slot_lama := slots + (cocok - 1) * 24
+            target_lama := mem::baca_u64(slot_lama, 16)
+            tipe_lama := _vdk_input_tipe_pointer(device_kind, 4)
+            _ev0 := vdk_event_dispatch(app, tipe_lama, target_lama, x, y, nilai)
+            _w0 := mem::tulis_u64(slot_lama, 0, 0)
+            _w1 := mem::tulis_u64(slot_lama, 8, 0)
+            _w2 := mem::tulis_u64(slot_lama, 16, 0)
+            tersedia = cocok
+        }
+        target = vdk_component_hit_test(app, x, y)
+        kalau (target == 0 or tersedia == 0) {
+            balik 0
+        }
+        slot = tersedia
+        slot_baru := slots + (slot - 1) * 24
+        _w3 := mem::tulis_u64(slot_baru, 0, device_kind + 1)
+        _w4 := mem::tulis_u64(slot_baru, 8, pointer_id)
+        _w5 := mem::tulis_u64(slot_baru, 16, target)
+    } kalau tidak {
+        kalau (cocok == 0) {
+            balik 0
+        }
+        slot = cocok
+        slot_aktif := slots + (slot - 1) * 24
+        target = mem::baca_u64(slot_aktif, 16)
+    }
+    event_type := _vdk_input_tipe_pointer(device_kind, phase)
+    dispatched := vdk_event_dispatch(app, event_type, target, x, y, nilai)
+    kalau (phase == 3 or phase == 4) {
+        slot_selesai := slots + (slot - 1) * 24
+        _w6 := mem::tulis_u64(slot_selesai, 0, 0)
+        _w7 := mem::tulis_u64(slot_selesai, 8, 0)
+        _w8 := mem::tulis_u64(slot_selesai, 16, 0)
+    }
+    balik dispatched
+}
+
+f vdk_input_mouse(app: angka, phase: angka, pointer_id: angka, x: angka, y: angka, tombol: angka) hasil angka {
+    balik vdk_input_pointer(app, 1, phase, pointer_id, x, y, tombol)
+}
+
+f vdk_input_touch(app: angka, phase: angka, pointer_id: angka, x: angka, y: angka, tekanan: angka) hasil angka {
+    balik vdk_input_pointer(app, 2, phase, pointer_id, x, y, tekanan)
+}
+
+f vdk_input_keyboard(app: angka, phase: angka, keycode: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or mem::baca_u64(app, 8) != 1) {
+        balik 0
+    }
+    kalau (phase < 1 or phase > 3) {
+        _g2 := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    target := vdk_component_fokus_ambil(app)
+    kalau (target == 0) {
+        balik 0
+    }
+    event_type := 9 + phase - 1
+    balik vdk_event_dispatch(app, event_type, target, 0, 0, keycode)
+}
+
+f vdk_input_teks(app: angka, codepoint: angka) hasil angka {
+    kalau (codepoint < 0 or codepoint > 1114111 or (codepoint >= 55296 and codepoint <= 57343)) {
+        _g3 := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    target := vdk_component_fokus_ambil(app)
+    kalau (target == 0) {
+        balik 0
+    }
+    balik vdk_event_dispatch(app, 12, target, 0, 0, codepoint)
+}
+
+f vdk_input_gesture(app: angka, x: angka, y: angka, gesture: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or mem::baca_u64(app, 8) != 1) {
+        balik 0
+    }
+    target := vdk_component_hit_test(app, x, y)
+    kalau (target == 0) {
+        balik 0
+    }
+    balik vdk_event_dispatch(app, 15, target, x, y, gesture)
+}

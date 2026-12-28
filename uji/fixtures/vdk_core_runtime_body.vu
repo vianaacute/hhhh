@@ -212,6 +212,229 @@ fu() hasil angka {
         arus::baris("FAIL:VDK-RENDER-02 cleanup")
     }
 
+    app_event := vdk_app_buat(8, 16, 32, 4, 64, 64)
+    root_event := vdk_component_buat(app_event, 0, 1, 0, 0, 64, 64, 0)
+    child_event := vdk_component_buat(app_event, root_event, 2, 8, 8, 32, 32, 0)
+    top_event := vdk_component_buat(app_event, root_event, 3, 16, 16, 24, 24, 1)
+    state_color_event := vdk_state_buat(app_event, 1056816)
+    state_bubble_event := vdk_state_buat(app_event, 0)
+    state_touch_event := vdk_state_buat(app_event, 0)
+    state_touch_child := vdk_state_buat(app_event, 0)
+    state_key_event := vdk_state_buat(app_event, 0)
+    state_focus_event := vdk_state_buat(app_event, 0)
+    _bind_event0 := vdk_state_ikat(app_event, state_color_event, top_event)
+    _bind_event1 := vdk_state_ikat(app_event, state_bubble_event, root_event)
+    _bind_event2 := vdk_state_ikat(app_event, state_touch_event, root_event)
+    _bind_event3 := vdk_state_ikat(app_event, state_touch_child, top_event)
+    _bind_event4 := vdk_state_ikat(app_event, state_key_event, root_event)
+    _bind_event5 := vdk_state_ikat(app_event, state_focus_event, root_event)
+    _start_event := vdk_app_mulai(app_event)
+    _initial_event_render := vdk_app_render(app_event)
+
+    hit_top := vdk_component_hit_test(app_event, 20, 20)
+    _disable_top := vdk_component_menerima_masukan(app_event, top_event, 0)
+    hit_below := vdk_component_hit_test(app_event, 20, 20)
+    _hide_child := vdk_component_terlihat(app_event, child_event, 0)
+    hit_hidden := vdk_component_hit_test(app_event, 20, 20)
+    _render_hidden := vdk_app_render(app_event)
+    hidden_pixel_buffer := vdk_app_pixel_buffer(app_event)
+    hidden_pixel := mem::baca_u64(hidden_pixel_buffer, (12 * 64 + 12) * 8)
+    _show_child := vdk_component_terlihat(app_event, child_event, 1)
+    _enable_top := vdk_component_menerima_masukan(app_event, top_event, 1)
+    _render_visible := vdk_app_render(app_event)
+    kalau (hit_top == top_event and hit_below == child_event and hit_hidden == root_event and hidden_pixel == 3289650 and vdk_component_hit_test(app_event, 20, 20) == top_event) {
+        arus::baris("OK:VDK-EVENT-01 deterministic hit test and visibility rendering")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-EVENT-01")
+    }
+
+    listener_low := vdk_event_on_callback_state_set(app_event, top_event, 1, state_color_event, 255)
+    listener_high := vdk_event_on_state_set(app_event, top_event, 1, state_color_event, 65280)
+    listener_bubble := vdk_event_on_state_add(app_event, root_event, 1, state_bubble_event, 1)
+    listener_bad_type := vdk_event_on_state_add(app_event, root_event, 99, state_bubble_event, 1)
+    listener_bad_state := vdk_event_on_state_set(app_event, top_event, 1, 999, 1)
+    error_bad_state := vdk_app_galat_terakhir(app_event)
+    _clear_bad_state_error := vdk_app_bersihkan_galat(app_event)
+    kalau (listener_low > 0 and listener_high > listener_low and listener_bubble > listener_high and listener_bad_type == 0 and listener_bad_state == 0 and error_bad_state == 6 and vdk_event_jumlah_listener(app_event) == 3) {
+        arus::baris("OK:VDK-EVENT-02 listener registration, filter, and stable registration order")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-EVENT-02")
+        arus::baris(listener_low)
+        arus::baris(listener_high)
+        arus::baris(listener_bubble)
+        arus::baris(listener_bad_type)
+        arus::baris(listener_bad_state)
+        arus::baris(vdk_event_jumlah_listener(app_event))
+        arus::baris(vdk_app_galat_terakhir(app_event))
+        arus::baris(vdk_app_status(app_event))
+        arus::baris(root_event)
+        arus::baris(child_event)
+        arus::baris(top_event)
+        arus::baris(vdk_component_status(app_event, top_event))
+        arus::baris(vdk_component_jumlah(app_event))
+        arus::baris(_vdk_component_ptr(app_event, top_event))
+        arus::baris(mem::baca_u64(_vdk_component_ptr(app_event, top_event), 40))
+        arus::baris(_vdk_app_valid(app_event))
+        arus::baris(_vdk_event_jenis_sah(1))
+        arus::baris(mem::baca_u64(app_event, 184))
+    }
+
+    down_event := vdk_input_mouse(app_event, 1, 0, 20, 20, 1)
+    dispatched_event_id := vdk_event_id_terakhir(app_event)
+    target_event_id := vdk_event_target(app_event)
+    current_event_target := vdk_event_current_target(app_event)
+    type_event_id := vdk_event_jenis(app_event)
+    x_event_id := vdk_event_x(app_event)
+    y_event_id := vdk_event_y(app_event)
+    event_state_dirty := vdk_component_kotor(app_event, top_event)
+    _event_render := vdk_app_render(app_event)
+    event_pixels := vdk_app_pixel_buffer(app_event)
+    event_pixel_offset := (20 * 64 + 20) * 8
+    event_pixel := mem::baca_u64(event_pixels, event_pixel_offset)
+    event_flow_ok := down_event == 3 and dispatched_event_id > 0
+    event_flow_ok = event_flow_ok and target_event_id == top_event and current_event_target == root_event
+    event_flow_ok = event_flow_ok and type_event_id == 1 and x_event_id == 20 and y_event_id == 20
+    event_flow_ok = event_flow_ok and vdk_state_baca(app_event, state_color_event) == 65280 and vdk_state_baca(app_event, state_bubble_event) == 1
+    event_flow_ok = event_flow_ok and event_state_dirty == 1 and event_pixel == 65280 and vdk_app_jumlah_frame(app_event) == 4
+    kalau (event_flow_ok) {
+        arus::baris("OK:VDK-EVENT-03 pointer target callback state dirty scheduler renderer pixel")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-EVENT-03")
+        arus::baris(down_event)
+        arus::baris(target_event_id)
+        arus::baris(current_event_target)
+        arus::baris(event_pixel)
+        arus::baris(type_event_id)
+        arus::baris(x_event_id)
+        arus::baris(y_event_id)
+        arus::baris(vdk_state_baca(app_event, state_color_event))
+        arus::baris(vdk_state_baca(app_event, state_bubble_event))
+        arus::baris(vdk_event_jumlah_listener(app_event))
+        arus::baris(vdk_app_galat_terakhir(app_event))
+    }
+
+    // Force one stored handler invalid to verify dispatch error isolation.
+    entry_failure := _vdk_event_listener_ptr(app_event, 1)
+    _inject_callback_action := mem::tulis_u64(entry_failure, 24, 6)
+    _inject_callback_error := mem::tulis_u64(entry_failure, 32, 99)
+    failed_callback_dispatch := vdk_event_dispatch(app_event, 1, top_event, 20, 20, 0)
+    callback_error := vdk_app_galat_terakhir(app_event)
+    _restore_callback_action := mem::tulis_u64(entry_failure, 24, 6)
+    _restore_callback_id := mem::tulis_u64(entry_failure, 32, 1)
+    kalau (failed_callback_dispatch == 1 and callback_error == 9 and vdk_state_baca(app_event, state_bubble_event) == 0) {
+        arus::baris("OK:VDK-EVENT-04 callback failure isolated and reported")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-EVENT-04")
+        arus::baris(failed_callback_dispatch)
+        arus::baris(callback_error)
+        arus::baris(vdk_state_baca(app_event, state_bubble_event))
+    }
+    vdk_app_bersihkan_galat(app_event)
+
+    listener_cancel := vdk_event_on_cancel(app_event, top_event, 5)
+    listener_touch_down := vdk_event_on_state_add(app_event, root_event, 5, state_touch_event, 1)
+    listener_touch_move := vdk_event_on_state_add(app_event, root_event, 6, state_touch_event, 1)
+    listener_touch_up := vdk_event_on_state_add(app_event, root_event, 7, state_touch_event, 1)
+    listener_touch_child_stop := vdk_event_on_stop_propagation(app_event, top_event, 7)
+    listener_touch_child_add := vdk_event_on_state_add(app_event, top_event, 7, state_touch_child, 1)
+    cancel_down := vdk_input_touch(app_event, 1, 1, 20, 20, 1)
+    event_cancelled := vdk_event_dibatalkan(app_event)
+    event_cancel_count := vdk_state_baca(app_event, state_touch_event)
+    cancel_cleanup := vdk_input_touch(app_event, 4, 1, 20, 20, 0)
+    _remove_cancel_listener := vdk_event_off(app_event, listener_cancel)
+    touch_down_a := vdk_input_touch(app_event, 1, 2, 20, 20, 1)
+    touch_down_b := vdk_input_touch(app_event, 1, 3, 20, 20, 1)
+    touch_move_a := vdk_input_touch(app_event, 2, 2, 100, 100, 1)
+    touch_up_a := vdk_input_touch(app_event, 3, 2, 100, 100, 0)
+    touch_move_b := vdk_input_touch(app_event, 2, 3, 18, 18, 1)
+    touch_up_b := vdk_input_touch(app_event, 3, 3, 18, 18, 0)
+    touch_ok := cancel_down == 1 and event_cancelled == 1 and event_cancel_count == 0 and cancel_cleanup == 0
+    touch_ok = touch_ok and touch_down_a == 1 and touch_down_b == 1 and touch_move_a == 1 and touch_up_a == 1 and touch_move_b == 1 and touch_up_b == 1
+    touch_ok = touch_ok and vdk_state_baca(app_event, state_touch_event) == 4 and vdk_state_baca(app_event, state_touch_child) == 2
+    kalau (touch_ok) {
+        arus::baris("OK:VDK-EVENT-05 touch capture multi-touch cancellation and propagation stop")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-EVENT-05")
+        arus::baris(cancel_down)
+        arus::baris(event_cancelled)
+        arus::baris(event_cancel_count)
+        arus::baris(cancel_cleanup)
+        arus::baris(touch_down_a)
+        arus::baris(touch_down_b)
+        arus::baris(touch_move_a)
+        arus::baris(touch_up_a)
+        arus::baris(touch_move_b)
+        arus::baris(touch_up_b)
+        arus::baris(vdk_state_baca(app_event, state_touch_event))
+        arus::baris(vdk_state_baca(app_event, state_touch_child))
+    }
+
+    listener_key_down := vdk_event_on_state_add(app_event, root_event, 9, state_key_event, 1)
+    listener_key_up := vdk_event_on_state_add(app_event, root_event, 10, state_key_event, 1)
+    listener_key_repeat := vdk_event_on_state_add(app_event, root_event, 11, state_key_event, 1)
+    listener_text := vdk_event_on_state_add(app_event, root_event, 12, state_key_event, 1)
+    listener_focus_gained := vdk_event_on_state_add(app_event, root_event, 13, state_focus_event, 1)
+    listener_focus_lost := vdk_event_on_state_add(app_event, root_event, 14, state_focus_event, 1)
+    listener_prevent_default := vdk_event_on_prevent_default(app_event, top_event, 9)
+    focus_set := vdk_component_fokus(app_event, top_event)
+    key_down := vdk_input_keyboard(app_event, 1, 65)
+    key_down_prevented := vdk_event_default_dicegah(app_event)
+    key_up := vdk_input_keyboard(app_event, 2, 65)
+    key_repeat := vdk_input_keyboard(app_event, 3, 65)
+    text_input := vdk_input_teks(app_event, 233)
+    focus_change := vdk_component_fokus(app_event, root_event)
+    keyboard_ok := focus_set == 1 and key_down == 2 and key_down_prevented == 1
+    keyboard_ok = keyboard_ok and key_up == 1 and key_repeat == 1 and text_input == 1
+    keyboard_ok = keyboard_ok and focus_change == 1 and vdk_component_fokus_ambil(app_event) == root_event
+    keyboard_ok = keyboard_ok and vdk_state_baca(app_event, state_key_event) == 4 and vdk_state_baca(app_event, state_focus_event) == 3
+    invalid_text := vdk_input_teks(app_event, 55296)
+    kalau (keyboard_ok and invalid_text == 0) {
+        arus::baris("OK:VDK-EVENT-06 focus keyboard repeat text and default prevention")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-EVENT-06")
+    }
+
+    doomed_event := vdk_component_buat(app_event, root_event, 4, 40, 40, 16, 16, 0)
+    doomed_listener := vdk_event_on_cancel(app_event, doomed_event, 1)
+    listeners_before_delete := vdk_event_jumlah_listener(app_event)
+    delete_doomed := vdk_component_hapus(app_event, doomed_event)
+    listener_after_delete := vdk_event_jumlah_listener(app_event)
+    off_destroyed_listener := vdk_event_off(app_event, doomed_listener)
+    kalau (doomed_listener > 0 and listeners_before_delete == 17 and delete_doomed == 1 and listener_after_delete == 16 and off_destroyed_listener == 0 and vdk_component_status(app_event, doomed_event) == 3) {
+        arus::baris("OK:VDK-EVENT-07 component destruction unregisters listeners")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-EVENT-07")
+        arus::baris(listeners_before_delete)
+        arus::baris(delete_doomed)
+        arus::baris(listener_after_delete)
+        arus::baris(off_destroyed_listener)
+        arus::baris(vdk_event_jumlah_listener(app_event))
+    }
+
+    pause_event := vdk_app_jeda(app_event)
+    inactive_hit := vdk_component_hit_test(app_event, 20, 20)
+    inactive_input := vdk_input_mouse(app_event, 1, 9, 20, 20, 1)
+    inactive_dispatch := vdk_event_dispatch(app_event, 1, top_event, 20, 20, 0)
+    resume_event := vdk_app_lanjutkan(app_event)
+    kalau (pause_event == 1 and inactive_hit == 0 and inactive_input == 0 and inactive_dispatch == 0 and resume_event == 1) {
+        arus::baris("OK:VDK-EVENT-08 inactive application rejects input and dispatch")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-EVENT-08")
+    }
+    tutup_event := vdk_app_tutup(app_event)
+    kalau (tutup_event != 1) {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-EVENT-09 cleanup")
+    }
+
     kalau (gagal == 0) {
         balik 0
     }
