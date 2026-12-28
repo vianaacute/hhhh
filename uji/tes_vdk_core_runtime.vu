@@ -1,0 +1,12 @@
+masukan <arus>
+masukan <sistem>
+
+fu() hasil angka {
+    rc := sistem::jalankan("sh uji/vdk_core_runtime.sh")
+    kalau (rc == 0) {
+        arus::baris("OK:VDK-CORE-RUNTIME")
+    } kalau tidak {
+        arus::baris("FAIL:VDK-CORE-RUNTIME")
+    }
+    balik rc
+}

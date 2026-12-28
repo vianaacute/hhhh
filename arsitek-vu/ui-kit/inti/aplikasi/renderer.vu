@@ -1,0 +1,113 @@
+masukan <mem>
+masukan "../../../../stdlib/berry/kanvas_gambar.vu"
+
+f vdk_app_render(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0 - 1
+    }
+    kalau (mem::baca_u64(app, 8) != 1) {
+        _g0 := _vdk_app_galat(app, 2)
+        balik 0
+    }
+    jumlah_kotor := vdk_update_dirty_count(app)
+    kalau (jumlah_kotor <= 0) {
+        _g1 := _vdk_app_galat(app, 0)
+        balik 0
+    }
+
+    canvas := mem::baca_u64(app, 88)
+    hasil_latar := kg_gradien_v(canvas, 24, 28, 36, 44, 50, 62)
+    kalau (hasil_latar != 1) {
+        _g2 := _vdk_app_galat(app, 8)
+        balik 0
+    }
+
+    jumlah := mem::baca_u64(app, 24)
+    i := 1
+    selama (i <= jumlah) {
+        node := _vdk_component_ptr(app, i)
+        status := mem::baca_u64(node, 40)
+        kalau (status == 1) {
+            x := mem::baca_u64(node, 48)
+            y := mem::baca_u64(node, 56)
+            lebar := mem::baca_u64(node, 64)
+            tinggi := mem::baca_u64(node, 72)
+            radius := mem::baca_u64(node, 80)
+            tema := mem::baca_u64(node, 88)
+            jenis := mem::baca_u64(node, 32)
+            warna_latar := 3158064
+            kalau (tema == 1) {
+                warna_latar = 2105376
+            }
+            warna_latar = warna_latar + jenis * 131586
+            kalau (warna_latar > 16777215) {
+                warna_latar = 16777215
+            }
+            gambar_panel := kg_kotak_bulat(canvas, x, y, lebar, tinggi, radius, warna_latar, 255)
+            kalau (gambar_panel != 1) {
+                _g3 := _vdk_app_galat(app, 8)
+                balik 0
+            }
+            state_id := mem::baca_u64(node, 96)
+            kalau (state_id > 0) {
+                state := _vdk_state_ptr(app, state_id)
+                kalau (state != 0 and mem::baca_u64(state, 24) == 1) {
+                    warna_state := mem::baca_u64(state, 8)
+                    kalau (warna_state < 0) {
+                        warna_state = 0
+                    }
+                    kalau (warna_state > 16777215) {
+                        warna_state = 16777215
+                    }
+                    lebar_tanda := lebar - 8
+                    tinggi_tanda := tinggi - 8
+                    kalau (lebar_tanda > 12) {
+                        lebar_tanda = 12
+                    }
+                    kalau (tinggi_tanda > 12) {
+                        tinggi_tanda = 12
+                    }
+                    gambar_state := kg_kotak_bulat(canvas, x + 4, y + 4, lebar_tanda, tinggi_tanda, 2, warna_state, 255)
+                    kalau (gambar_state != 1) {
+                        _g4 := _vdk_app_galat(app, 8)
+                        balik 0
+                    }
+                }
+            }
+        }
+        i = i + 1
+    }
+
+    i = 1
+    selama (i <= jumlah) {
+        node_selesai := _vdk_component_ptr(app, i)
+        kotor := mem::baca_u64(node_selesai, 104) == 1
+        kalau (mem::baca_u64(node_selesai, 40) == 1 and kotor) {
+            render_lama := mem::baca_u64(node_selesai, 112)
+            _w0 := mem::tulis_u64(node_selesai, 112, render_lama + 1)
+            _w1 := mem::tulis_u64(node_selesai, 104, 0)
+        }
+        i = i + 1
+    }
+    frame_lama := mem::baca_u64(app, 144)
+    _w2 := mem::tulis_u64(app, 144, frame_lama + 1)
+    _w3 := mem::tulis_u64(app, 152, jumlah_kotor)
+    _g5 := _vdk_app_galat(app, 0)
+    balik 1
+}
+
+f vdk_component_jumlah_gambar(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(node, 112)
+}
+
+f vdk_app_pixel_buffer(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    canvas := mem::baca_u64(app, 88)
+    balik mem::baca_u64(canvas, 16)
+}

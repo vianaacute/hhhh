@@ -1,0 +1,182 @@
+masukan <mem>
+
+f _vdk_state_ptr(app: angka, id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 atau id < 1) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 40)
+    kalau (id > jumlah) {
+        balik 0
+    }
+    daftar := mem::baca_u64(app, 104)
+    balik daftar + (id - 1) * 32
+}
+
+f vdk_state_buat(app: angka, nilai: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    status_app := mem::baca_u64(app, 8)
+    kalau (status_app == 3 atau status_app == 4) {
+        _g0 := _vdk_app_galat(app, 2)
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 40)
+    kapasitas := mem::baca_u64(app, 48)
+    kalau (jumlah >= kapasitas) {
+        _g1 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    id := jumlah + 1
+    daftar := mem::baca_u64(app, 104)
+    item := daftar + (id - 1) * 32
+    _w0 := mem::tulis_u64(item, 0, id)
+    _w1 := mem::tulis_u64(item, 8, nilai)
+    _w2 := mem::tulis_u64(item, 16, 0)
+    _w3 := mem::tulis_u64(item, 24, 1)
+    _w4 := mem::tulis_u64(app, 40, id)
+    _g2 := _vdk_app_galat(app, 0)
+    balik id
+}
+
+f vdk_state_baca(app: angka, id: angka) hasil angka {
+    item := _vdk_state_ptr(app, id)
+    kalau (item == 0) {
+        _g3 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    balik mem::baca_u64(item, 8)
+}
+
+f vdk_state_versi(app: angka, id: angka) hasil angka {
+    item := _vdk_state_ptr(app, id)
+    kalau (item == 0) {
+        _g4 := _vdk_app_galat(app, 6)
+        balik 0 - 1
+    }
+    balik mem::baca_u64(item, 16)
+}
+
+f vdk_state_jumlah_ikat(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0 - 1
+    }
+    jumlah := mem::baca_u64(app, 56)
+    daftar := mem::baca_u64(app, 112)
+    aktif := 0
+    i := 0
+    selama (i < jumlah) {
+        item := daftar + i * 24
+        kalau (mem::baca_u64(item, 16) == 1) {
+            aktif = aktif + 1
+        }
+        i = i + 1
+    }
+    balik aktif
+}
+
+f vdk_state_ikat(app: angka, state_id: angka, component_id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    state := _vdk_state_ptr(app, state_id)
+    component := _vdk_component_ptr(app, component_id)
+    kalau (state == 0 or component == 0 or mem::baca_u64(component, 40) == 3) {
+        _g5 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 56)
+    daftar := mem::baca_u64(app, 112)
+    i := 0
+    selama (i < jumlah) {
+        item := daftar + i * 24
+        sama_state := mem::baca_u64(item, 0) == state_id
+        sama_component := mem::baca_u64(item, 8) == component_id
+        kalau (mem::baca_u64(item, 16) == 1 and sama_state and sama_component) {
+            _g6 := _vdk_app_galat(app, 0)
+            balik 1
+        }
+        i = i + 1
+    }
+    kapasitas := mem::baca_u64(app, 64)
+    kalau (jumlah >= kapasitas) {
+        _g7 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    item_baru := daftar + jumlah * 24
+    _w5 := mem::tulis_u64(item_baru, 0, state_id)
+    _w6 := mem::tulis_u64(item_baru, 8, component_id)
+    _w7 := mem::tulis_u64(item_baru, 16, 1)
+    _w8 := mem::tulis_u64(app, 56, jumlah + 1)
+    state_visual := mem::baca_u64(component, 96)
+    kalau (state_visual == 0) {
+        _w9 := mem::tulis_u64(component, 96, state_id)
+    }
+    _g8 := _vdk_app_galat(app, 0)
+    balik 1
+}
+
+f vdk_state_set(app: angka, id: angka, nilai_baru: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    status_app := mem::baca_u64(app, 8)
+    kalau (status_app == 3 or status_app == 4) {
+        _g9 := _vdk_app_galat(app, 2)
+        balik 0
+    }
+    state := _vdk_state_ptr(app, id)
+    kalau (state == 0 or mem::baca_u64(state, 24) != 1) {
+        _g10 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    nilai_lama := mem::baca_u64(state, 8)
+    kalau (nilai_lama == nilai_baru) {
+        _g11 := _vdk_app_galat(app, 0)
+        balik 0
+    }
+    versi := mem::baca_u64(state, 16) + 1
+    _w10 := mem::tulis_u64(state, 8, nilai_baru)
+    _w11 := mem::tulis_u64(state, 16, versi)
+
+    jumlah := mem::baca_u64(app, 56)
+    daftar := mem::baca_u64(app, 112)
+    i := 0
+    selama (i < jumlah) {
+        item := daftar + i * 24
+        cocok := mem::baca_u64(item, 0) == id
+        aktif := mem::baca_u64(item, 16) == 1
+        kalau (cocok and aktif) {
+            component_id := mem::baca_u64(item, 8)
+            component := _vdk_component_ptr(app, component_id)
+            kalau (component != 0 and mem::baca_u64(component, 40) != 3) {
+                _u0 := vdk_update_tandai(app, component_id)
+            }
+        }
+        i = i + 1
+    }
+    _g12 := _vdk_app_galat(app, 0)
+    balik 1
+}
+
+f _vdk_state_lepas_komponen(app: angka, component_id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 56)
+    daftar := mem::baca_u64(app, 112)
+    i := 0
+    selama (i < jumlah) {
+        item := daftar + i * 24
+        sama := mem::baca_u64(item, 8) == component_id
+        kalau (sama and mem::baca_u64(item, 16) == 1) {
+            _w13 := mem::tulis_u64(item, 16, 0)
+        }
+        i = i + 1
+    }
+    component := _vdk_component_ptr(app, component_id)
+    kalau (component != 0) {
+        _w14 := mem::tulis_u64(component, 96, 0)
+    }
+    balik 1
+}

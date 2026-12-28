@@ -1,0 +1,219 @@
+fu() hasil angka {
+    gagal := 0
+    app_buruk := vdk_app_buat(0, 1, 1, 1, 16, 16)
+    kalau (app_buruk == 0) {
+        arus::baris("OK:VDK-APP-01 invalid capacity rejected")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-APP-01")
+    }
+
+    app := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    kalau (app != 0 dan vdk_app_status(app) == 0 and vdk_app_canvas(app) != 0) {
+        arus::baris("OK:VDK-APP-02 initialized")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-APP-02")
+    }
+
+    kalau (vdk_app_jeda(app) == 0 and vdk_app_galat_terakhir(app) == 2) {
+        arus::baris("OK:VDK-APP-03 invalid lifecycle transition")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-APP-03")
+    }
+    vdk_app_bersihkan_galat(app)
+
+    ptr_app_internal := app + 192
+    ptr_canvas_internal := vdk_app_pixel_buffer(app)
+    tolak_pool := vdk_app_resource_miliki(app, ptr_app_internal, 8)
+    tolak_canvas := vdk_app_resource_miliki(app, ptr_canvas_internal, 8)
+    kalau (tolak_pool == 0 and tolak_canvas == 0 and vdk_app_galat_terakhir(app) == 3) {
+        arus::baris("OK:VDK-APP-04 rejects internally owned memory")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-APP-04")
+    }
+    vdk_app_bersihkan_galat(app)
+
+    ptr := mem::alok(32)
+    resource_ok := vdk_app_resource_miliki(app, ptr, 32)
+    resource_error := vdk_app_galat_terakhir(app)
+    ptr_release := mem::alok(16)
+    own_release := vdk_app_resource_miliki(app, ptr_release, 16)
+    release_ok := vdk_app_resource_lepas(app, ptr_release)
+    reject_overlap := vdk_app_resource_miliki(app, ptr + 8, 8)
+    overlap_error := vdk_app_galat_terakhir(app)
+    start_ok := vdk_app_mulai(app)
+    pause_ok := vdk_app_jeda(app)
+    resume_ok := vdk_app_lanjutkan(app)
+    stop_ok := vdk_app_hentikan(app)
+    kalau (resource_ok == 1 and resource_error == 0 and own_release == 1 and release_ok == 1 and reject_overlap == 0 and overlap_error == 3 and start_ok == 1 and pause_ok == 1 and resume_ok == 1 and stop_ok == 1 and vdk_app_status(app) == 3) {
+        arus::baris("OK:VDK-APP-05 lifecycle and owned resource")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-APP-05")
+        arus::baris(resource_ok)
+        arus::baris(resource_error)
+        arus::baris(reject_overlap)
+        arus::baris(overlap_error)
+        arus::baris(start_ok)
+        arus::baris(pause_ok)
+        arus::baris(resume_ok)
+        arus::baris(stop_ok)
+    }
+
+    tutup_ok := vdk_app_tutup(app)
+    kalau (tutup_ok == 1) {
+        arus::baris("OK:VDK-APP-06 shutdown and cleanup")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-APP-06")
+    }
+
+    app_tree := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    root := vdk_component_buat(app_tree, 0, 1, 0, 0, 64, 64, 0)
+    child1 := vdk_component_buat(app_tree, root, 2, 8, 8, 24, 24, 0)
+    child2 := vdk_component_buat(app_tree, root, 3, 32, 8, 24, 24, 1)
+    tree_ok := (root == 1 and child1 == 2 and child2 == 3)
+    tree_ok = tree_ok and vdk_component_parent(app_tree, child1) == root
+    tree_ok = tree_ok and vdk_component_anak_pertama(app_tree, root) == child1
+    tree_ok = tree_ok and vdk_component_saudara_berikut(app_tree, child1) == child2
+    kalau (tree_ok) {
+        arus::baris("OK:VDK-COMP-01 parent child registry")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-COMP-01")
+    }
+
+    bad_parent := vdk_component_buat(app_tree, 999, 1, 0, 0, 16, 16, 0)
+    bad_geometry := vdk_component_buat(app_tree, root, 1, 60, 60, 16, 16, 0)
+    kalau (bad_parent == 0 and bad_geometry == 0 and vdk_app_galat_terakhir(app_tree) == 7) {
+        arus::baris("OK:VDK-COMP-02 invalid parent and bounds rejected")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-COMP-02")
+    }
+    vdk_app_bersihkan_galat(app_tree)
+
+    mounted := vdk_app_mulai(app_tree)
+    paused := vdk_app_jeda(app_tree)
+    resumed := vdk_app_lanjutkan(app_tree)
+    deleted := vdk_component_hapus(app_tree, root)
+    kalau (mounted == 1 and paused == 1 and resumed == 1 and deleted == 1 and vdk_component_status(app_tree, child2) == 3 and vdk_component_jumlah(app_tree) == 3) {
+        arus::baris("OK:VDK-COMP-03 lifecycle and subtree deletion")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-COMP-03")
+    }
+    tutup_tree := vdk_app_tutup(app_tree)
+    kalau (tutup_tree != 1) {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-COMP-04 shutdown")
+    }
+
+    app_state := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    root_state := vdk_component_buat(app_state, 0, 1, 0, 0, 64, 64, 0)
+    child_state := vdk_component_buat(app_state, root_state, 2, 8, 8, 24, 24, 0)
+    warna_awal := 1971210
+    sid := vdk_state_buat(app_state, warna_awal)
+    ikat1 := vdk_state_ikat(app_state, sid, child_state)
+    ikat2 := vdk_state_ikat(app_state, sid, child_state)
+    vdk_component_selesaikan(app_state, child_state)
+    sama_tidak_ubah := vdk_state_set(app_state, sid, warna_awal)
+    sama_kotor := vdk_component_kotor(app_state, child_state)
+    ubah_ok := vdk_state_set(app_state, sid, 16711680)
+    state_ok := ikat1 == 1 and ikat2 == 1 and vdk_state_jumlah_ikat(app_state) == 1
+    state_ok = state_ok and vdk_state_baca(app_state, sid) == 16711680 and vdk_state_versi(app_state, sid) == 1
+    state_ok = state_ok and sama_tidak_ubah == 0 and sama_kotor == 0 and ubah_ok == 1 and vdk_component_kotor(app_state, child_state) == 1
+    kalau (state_ok) {
+        arus::baris("OK:VDK-STATE-01 read write version and dedup")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-STATE-01")
+    }
+
+    salah_state := vdk_state_set(app_state, 999, 44)
+    kalau (salah_state == 0 and vdk_app_galat_terakhir(app_state) == 6) {
+        arus::baris("OK:VDK-STATE-02 invalid state error")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-STATE-02")
+    }
+    vdk_app_bersihkan_galat(app_state)
+
+    hapus_child_state := vdk_component_hapus(app_state, child_state)
+    vdk_state_set(app_state, sid, 255)
+    child_status_state := vdk_component_status(app_state, child_state)
+    child_dirty_state := vdk_component_kotor(app_state, child_state)
+    ikatan_aktif_state := vdk_state_jumlah_ikat(app_state)
+    kalau (hapus_child_state == 1 and child_status_state == 3 and child_dirty_state == 0 and ikatan_aktif_state == 0) {
+        arus::baris("OK:VDK-STATE-03 deleted component unsubscribed")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-STATE-03")
+        arus::baris(hapus_child_state)
+        arus::baris(child_status_state)
+        arus::baris(child_dirty_state)
+        arus::baris(ikatan_aktif_state)
+    }
+    tutup_state := vdk_app_tutup(app_state)
+    kalau (tutup_state != 1) {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-STATE-04 shutdown")
+    }
+
+    app_render := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    root_render := vdk_component_buat(app_render, 0, 1, 0, 0, 64, 64, 0)
+    child_render := vdk_component_buat(app_render, root_render, 2, 8, 8, 24, 24, 0)
+    state_render := vdk_state_buat(app_render, 16711680)
+    bind_render := vdk_state_ikat(app_render, state_render, child_render)
+    start_render := vdk_app_mulai(app_render)
+    initial_dirty := vdk_update_dirty_count(app_render)
+    first_update := vdk_update_ambil(app_render)
+    finish_first := vdk_update_selesaikan(app_render, first_update)
+    second_update := vdk_update_ambil(app_render)
+    finish_second := vdk_update_selesaikan(app_render, second_update)
+    kalau (bind_render == 1 and start_render == 1 and initial_dirty == 2 and first_update == root_render and finish_first == 1 and second_update == child_render and finish_second == 1 and vdk_update_dirty_count(app_render) == 0) {
+        arus::baris("OK:VDK-UPDATE-01 deduped update selection")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-UPDATE-01")
+    }
+
+    vdk_state_set(app_render, state_render, 65280)
+    render_green := vdk_app_render(app_render)
+    px := vdk_app_pixel_buffer(app_render)
+    off := (16 * 64 + 16) * 8
+    pixel_green := mem::baca_u64(px, off)
+    frame_green := vdk_app_jumlah_frame(app_render)
+    render_empty := vdk_app_render(app_render)
+    vdk_state_set(app_render, state_render, 16711680)
+    render_red := vdk_app_render(app_render)
+    pixel_red := mem::baca_u64(px, off)
+    render_ok := render_green == 1 and pixel_green == 65280 and frame_green == 1
+    render_ok = render_ok and render_empty == 0 and render_red == 1 and pixel_red == 16711680
+    render_ok = render_ok and vdk_app_jumlah_frame(app_render) == 2 and vdk_component_jumlah_gambar(app_render, child_render) == 2
+    kalau (render_ok) {
+        arus::baris("OK:VDK-RENDER-01 software canvas responds to state")
+    } kalau tidak {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-RENDER-01")
+        arus::baris(render_green)
+        arus::baris(pixel_green)
+        arus::baris(frame_green)
+        arus::baris(render_empty)
+        arus::baris(render_red)
+        arus::baris(pixel_red)
+    }
+    tutup_render := vdk_app_tutup(app_render)
+    kalau (tutup_render != 1) {
+        gagal = gagal + 1
+        arus::baris("FAIL:VDK-RENDER-02 cleanup")
+    }
+
+    kalau (gagal == 0) {
+        balik 0
+    }
+    balik 1
+}

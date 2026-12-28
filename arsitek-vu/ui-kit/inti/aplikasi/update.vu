@@ -1,0 +1,72 @@
+masukan <mem>
+
+f vdk_update_dirty_count(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0 - 1
+    }
+    jumlah := mem::baca_u64(app, 24)
+    kotor := 0
+    i := 1
+    selama (i <= jumlah) {
+        node := _vdk_component_ptr(app, i)
+        hidup := mem::baca_u64(node, 40) != 3
+        ditandai := mem::baca_u64(node, 104) == 1
+        kalau (hidup and ditandai) {
+            kotor = kotor + 1
+        }
+        i = i + 1
+    }
+    balik kotor
+}
+
+f vdk_update_ambil(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or mem::baca_u64(app, 8) != 1) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 24)
+    i := 1
+    selama (i <= jumlah) {
+        node := _vdk_component_ptr(app, i)
+        aktif := mem::baca_u64(node, 40) == 1
+        kotor := mem::baca_u64(node, 104) == 1
+        kalau (aktif and kotor) {
+            balik i
+        }
+        i = i + 1
+    }
+    balik 0
+}
+
+f vdk_update_tandai(app: angka, id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) == 3) {
+        _g0 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    _w0 := mem::tulis_u64(node, 104, 1)
+    balik 1
+}
+
+f vdk_update_selesaikan(app: angka, id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) != 1 or mem::baca_u64(node, 104) != 1) {
+        _g1 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    _w1 := mem::tulis_u64(node, 104, 0)
+    _g2 := _vdk_app_galat(app, 0)
+    balik 1
+}
+
+f vdk_app_jumlah_frame(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(app, 144)
+}

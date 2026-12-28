@@ -1,0 +1,310 @@
+// Vue-Lang VDK runtime core: bounded application context and explicit ownership.
+masukan <mem>
+masukan "../../../../stdlib/apk/siklus_hidup.vu"
+masukan "../../../../stdlib/berry/kanvas_gambar.vu"
+
+f _vdk_app_valid(app: angka) hasil angka {
+    kalau (app == 0) {
+        balik 0
+    }
+    kalau (mem::baca_u64(app, 0) != 20260721) {
+        balik 0
+    }
+    balik 1
+}
+
+f _vdk_app_galat(app: angka, kode: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 1) {
+        _w0 := mem::tulis_u64(app, 16, kode)
+    }
+    balik 0
+}
+
+f vdk_app_buat(kapasitas_komponen: angka, kapasitas_state: angka, kapasitas_dependensi: angka, kapasitas_resource: angka, lebar: angka, tinggi: angka) hasil angka {
+    kalau (kapasitas_komponen < 1 atau kapasitas_komponen > 512) {
+        balik 0
+    }
+    kalau (kapasitas_state < 1 atau kapasitas_state > 4096) {
+        balik 0
+    }
+    kalau (kapasitas_dependensi < 1 atau kapasitas_dependensi > 8192) {
+        balik 0
+    }
+    kalau (kapasitas_resource < 1 atau kapasitas_resource > 32) {
+        balik 0
+    }
+    kalau (lebar < 1 atau lebar > 4096 atau tinggi < 1 atau tinggi > 4096) {
+        balik 0
+    }
+    piksel := lebar * tinggi
+    kalau (piksel > 4194304) {
+        balik 0
+    }
+
+    ukuran := 192
+    ukuran = ukuran + kapasitas_komponen * 160
+    ukuran = ukuran + kapasitas_state * 32
+    ukuran = ukuran + kapasitas_dependensi * 24
+    ukuran = ukuran + kapasitas_resource * 32
+    app := mem::alok(ukuran)
+    kalau (app == 0 atau app < 0) {
+        balik 0
+    }
+
+    komponen := app + 192
+    state := komponen + kapasitas_komponen * 160
+    dependensi := state + kapasitas_state * 32
+    resource := dependensi + kapasitas_dependensi * 24
+    _w1 := mem::tulis_u64(app, 0, 20260721)
+    _w2 := mem::tulis_u64(app, 8, 0)
+    _w3 := mem::tulis_u64(app, 16, 0)
+    _w4 := mem::tulis_u64(app, 24, 0)
+    _w5 := mem::tulis_u64(app, 32, kapasitas_komponen)
+    _w6 := mem::tulis_u64(app, 40, 0)
+    _w7 := mem::tulis_u64(app, 48, kapasitas_state)
+    _w8 := mem::tulis_u64(app, 56, 0)
+    _w9 := mem::tulis_u64(app, 64, kapasitas_dependensi)
+    _w10 := mem::tulis_u64(app, 72, 0)
+    _w11 := mem::tulis_u64(app, 80, kapasitas_resource)
+    _w12 := mem::tulis_u64(app, 88, 0)
+    _w13 := mem::tulis_u64(app, 96, komponen)
+    _w14 := mem::tulis_u64(app, 104, state)
+    _w15 := mem::tulis_u64(app, 112, dependensi)
+    _w16 := mem::tulis_u64(app, 120, resource)
+    _w17 := mem::tulis_u64(app, 128, lebar)
+    _w18 := mem::tulis_u64(app, 136, tinggi)
+    _w19 := mem::tulis_u64(app, 144, 0)
+    _w20 := mem::tulis_u64(app, 152, 0)
+    _w21 := mem::tulis_u64(app, 160, ukuran)
+    _w22 := mem::tulis_u64(app, 168, 0)
+
+    canvas := kg_buat(lebar, tinggi)
+    kalau (canvas == 0 or canvas < 0) {
+        _free0 := mem::bebas(app, ukuran)
+        balik 0
+    }
+    _w23 := mem::tulis_u64(app, 88, canvas)
+    _w24 := mem::tulis_u64(resource, 0, canvas)
+    _w25 := mem::tulis_u64(resource, 8, 32)
+    _w26 := mem::tulis_u64(resource, 16, 2)
+    _w27 := mem::tulis_u64(resource, 24, 1)
+    _w28 := mem::tulis_u64(app, 72, 1)
+    balik app
+}
+
+f vdk_app_status(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(app, 8)
+}
+
+f vdk_app_galat_terakhir(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(app, 16)
+}
+
+f vdk_app_bersihkan_galat(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    _w29 := mem::tulis_u64(app, 16, 0)
+    balik 1
+}
+
+f vdk_app_canvas(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(app, 88)
+}
+
+f _vdk_app_transisi(app: angka, berikut: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    saat_ini := mem::baca_u64(app, 8)
+    boleh := sh_boleh_transisi(saat_ini, berikut)
+    kalau (boleh == 0) {
+        _g0 := _vdk_app_galat(app, 2)
+        balik 0
+    }
+    _w30 := mem::tulis_u64(app, 8, berikut)
+    kalau (berikut == 1) {
+        _c0 := _vdk_component_aktifkan_semua(app)
+    }
+    kalau (berikut == 2 atau berikut == 3) {
+        _c1 := _vdk_component_jedakan_semua(app)
+    }
+    _g1 := _vdk_app_galat(app, 0)
+    balik 1
+}
+
+f vdk_app_mulai(app: angka) hasil angka {
+    balik _vdk_app_transisi(app, 1)
+}
+
+f vdk_app_jeda(app: angka) hasil angka {
+    balik _vdk_app_transisi(app, 2)
+}
+
+f vdk_app_lanjutkan(app: angka) hasil angka {
+    balik _vdk_app_transisi(app, 1)
+}
+
+f vdk_app_hentikan(app: angka) hasil angka {
+    balik _vdk_app_transisi(app, 3)
+}
+
+f _vdk_resource_tumpang_tindih(a: angka, panjang_a: angka, b: angka, panjang_b: angka) hasil angka {
+    akhir_a := a + panjang_a
+    akhir_b := b + panjang_b
+    kalau (a < akhir_b) {
+        kalau (b < akhir_a) {
+            balik 1
+        }
+    }
+    balik 0
+}
+
+f vdk_app_resource_miliki(app: angka, ptr: angka, ukuran: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    kalau (ptr <= 0 atau ukuran <= 0 atau ukuran > 134217728) {
+        _g2 := _vdk_app_galat(app, 3)
+        balik 0
+    }
+    akhir_resource := ptr + ukuran
+    kalau (akhir_resource <= ptr) {
+        _g2a := _vdk_app_galat(app, 3)
+        balik 0
+    }
+    canvas := mem::baca_u64(app, 88)
+    ukuran_app := mem::baca_u64(app, 160)
+    akhir_app := app + ukuran_app
+    if_app := _vdk_resource_tumpang_tindih(ptr, ukuran, app, ukuran_app)
+    if_canvas_header := _vdk_resource_tumpang_tindih(ptr, ukuran, canvas, 32)
+    pixels := mem::baca_u64(canvas, 16)
+    ukuran_pixels := mem::baca_u64(canvas, 24)
+    if_canvas_pixels := _vdk_resource_tumpang_tindih(ptr, ukuran, pixels, ukuran_pixels)
+    kalau (akhir_app <= app atau if_app == 1 atau if_canvas_header == 1 atau if_canvas_pixels == 1) {
+        _g3 := _vdk_app_galat(app, 3)
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 72)
+    kapasitas := mem::baca_u64(app, 80)
+    daftar := mem::baca_u64(app, 120)
+    i := 0
+    selama (i < jumlah) {
+        entri := daftar + i * 32
+        aktif := mem::baca_u64(entri, 24)
+        p_lama := mem::baca_u64(entri, 0)
+        ukuran_lama := mem::baca_u64(entri, 8)
+        tipe_lama := mem::baca_u64(entri, 16)
+        bentrok := 0
+        kalau (aktif == 1 dan tipe_lama == 1) {
+            bentrok = _vdk_resource_tumpang_tindih(ptr, ukuran, p_lama, ukuran_lama)
+        }
+        kalau (bentrok == 1) {
+            _g4 := _vdk_app_galat(app, 3)
+            balik 0
+        }
+        i = i + 1
+    }
+    kalau (jumlah >= kapasitas) {
+        _g5 := _vdk_app_galat(app, 3)
+        balik 0
+    }
+    entri_baru := daftar + jumlah * 32
+    _w31 := mem::tulis_u64(entri_baru, 0, ptr)
+    _w32 := mem::tulis_u64(entri_baru, 8, ukuran)
+    _w33 := mem::tulis_u64(entri_baru, 16, 1)
+    _w34 := mem::tulis_u64(entri_baru, 24, 1)
+    _w35 := mem::tulis_u64(app, 72, jumlah + 1)
+    _g6 := _vdk_app_galat(app, 0)
+    balik 1
+}
+
+f vdk_app_resource_lepas(app: angka, ptr: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 atau ptr == 0) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 72)
+    daftar := mem::baca_u64(app, 120)
+    i := 0
+    selama (i < jumlah) {
+        entri := daftar + i * 32
+        aktif := mem::baca_u64(entri, 24)
+        p := mem::baca_u64(entri, 0)
+        tipe := mem::baca_u64(entri, 16)
+        ukuran := mem::baca_u64(entri, 8)
+        kalau (aktif == 1 dan p == ptr) {
+            hasil := 0
+            kalau (tipe == 1) {
+                hasil = mem::bebas(p, ukuran)
+            } kalau tidak {
+                _g7 := _vdk_app_galat(app, 4)
+                balik 0
+            }
+            kalau (hasil != 0) {
+                _g8 := _vdk_app_galat(app, 4)
+                balik 0
+            }
+            _w36 := mem::tulis_u64(entri, 24, 0)
+            _g9 := _vdk_app_galat(app, 0)
+            balik 1
+        }
+        i = i + 1
+    }
+    _g10 := _vdk_app_galat(app, 3)
+    balik 0
+}
+
+f vdk_app_tutup(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    _c2 := _vdk_component_tutup_semua(app)
+    _w37 := mem::tulis_u64(app, 8, 4)
+    jumlah := mem::baca_u64(app, 72)
+    daftar := mem::baca_u64(app, 120)
+    gagal := 0
+    i := jumlah
+    selama (i > 0) {
+        i = i - 1
+        entri := daftar + i * 32
+        aktif := mem::baca_u64(entri, 24)
+        kalau (aktif == 1) {
+            p := mem::baca_u64(entri, 0)
+            ukuran := mem::baca_u64(entri, 8)
+            tipe := mem::baca_u64(entri, 16)
+            hasil := 0
+            kalau (tipe == 1) {
+                hasil = mem::bebas(p, ukuran)
+            } kalau tidak {
+                kalau (tipe == 2) {
+                    hasil = kg_tutup(p)
+                    kalau (hasil == 1) {
+                        hasil = 0
+                    }
+                } kalau tidak {
+                    gagal = 1
+                }
+            }
+            kalau (hasil != 0) {
+                gagal = 1
+            }
+            _w38 := mem::tulis_u64(entri, 24, 0)
+        }
+    }
+    ukuran_app := mem::baca_u64(app, 160)
+    _w39 := mem::tulis_u64(app, 0, 0)
+    hasil_app := mem::bebas(app, ukuran_app)
+    kalau (hasil_app != 0 or gagal != 0) {
+        balik 0
+    }
+    balik 1
+}
