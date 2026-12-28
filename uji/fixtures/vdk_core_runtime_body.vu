@@ -1,3 +1,78 @@
+f uji_layout_phase3() hasil angka {
+    gagal_layout := 0
+    app_layout_test := vdk_app_buat(8, 8, 16, 4, 64, 64)
+
+    layout_root_test := vdk_component_buat(app_layout_test, 0, 1, 0, 0, 64, 64, 0)
+    layout_child_test := vdk_component_buat(app_layout_test, layout_root_test, 2, 8, 8, 16, 16, 0)
+    layout_nested_test := vdk_component_buat(app_layout_test, layout_child_test, 3, 0, 0, 16, 16, 0)
+    _layout_root_fill := vdk_layout_fill(app_layout_test, layout_root_test)
+    _layout_root_padding := vdk_layout_padding(app_layout_test, layout_root_test, 4, 4, 4, 4)
+    _layout_root_direction := vdk_layout_direction(app_layout_test, layout_root_test, 1)
+    _layout_child_fixed := vdk_layout_fixed(app_layout_test, layout_child_test, 16, 16)
+    _layout_child_margin := vdk_layout_margin(app_layout_test, layout_child_test, 2, 2, 0, 0)
+    _layout_nested_fixed := vdk_layout_fixed(app_layout_test, layout_nested_test, 16, 16)
+    layout_start_test := vdk_app_mulai(app_layout_test)
+    layout_run_test := vdk_layout_run(app_layout_test)
+    layout_fixed_ok := layout_run_test == 1
+    layout_fixed_ok = layout_fixed_ok and vdk_component_lebar(app_layout_test, layout_root_test) == 64
+    layout_fixed_ok = layout_fixed_ok and vdk_component_tinggi(app_layout_test, layout_root_test) == 64
+    layout_fixed_ok = layout_fixed_ok and vdk_component_x(app_layout_test, layout_child_test) == 6
+    layout_fixed_ok = layout_fixed_ok and vdk_component_y(app_layout_test, layout_child_test) == 6
+    layout_fixed_ok = layout_fixed_ok and vdk_component_x(app_layout_test, layout_nested_test) == 6
+    layout_fixed_ok = layout_fixed_ok and vdk_component_y(app_layout_test, layout_nested_test) == 6
+    kalau (layout_fixed_ok) {
+        arus::baris("OK:VDK-LAYOUT-01 fixed padding margin horizontal nested")
+    } kalau tidak {
+        gagal_layout = gagal_layout + 1
+        arus::baris("FAIL:VDK-LAYOUT-01")
+        arus::baris(vdk_component_x(app_layout_test, layout_child_test))
+        arus::baris(vdk_component_y(app_layout_test, layout_child_test))
+        arus::baris(vdk_component_x(app_layout_test, layout_nested_test))
+        arus::baris(vdk_component_y(app_layout_test, layout_nested_test))
+    }
+
+    layout_disable_test := vdk_component_enabled(app_layout_test, layout_child_test, 0)
+    layout_hit_disabled := vdk_component_hit_test(app_layout_test, 7, 7)
+    layout_enable_test := vdk_component_enabled(app_layout_test, layout_child_test, 1)
+    layout_hit_enabled := vdk_component_hit_test(app_layout_test, 7, 7)
+    layout_viewport_test := vdk_layout_viewport(app_layout_test, 48, 48)
+    layout_viewport_ok := layout_viewport_test == 1
+    layout_viewport_ok = layout_viewport_ok and vdk_component_lebar(app_layout_test, layout_root_test) == 48
+    layout_viewport_ok = layout_viewport_ok and vdk_component_tinggi(app_layout_test, layout_root_test) == 48
+    layout_viewport_ok = layout_viewport_ok and layout_disable_test == 1 and layout_enable_test == 1
+    layout_viewport_ok = layout_viewport_ok and layout_hit_disabled != layout_child_test and layout_hit_enabled == layout_nested_test
+    kalau (layout_viewport_ok) {
+        arus::baris("OK:VDK-LAYOUT-02 viewport disabled nested hit-test")
+    } kalau tidak {
+        gagal_layout = gagal_layout + 1
+        arus::baris("FAIL:VDK-LAYOUT-02")
+        arus::baris(layout_hit_disabled)
+        arus::baris(layout_hit_enabled)
+    }
+
+    _layout_hide_nested := vdk_component_terlihat(app_layout_test, layout_nested_test, 0)
+    layout_state_test := vdk_state_buat(app_layout_test, 16711680)
+    layout_bind_test := vdk_state_ikat(app_layout_test, layout_state_test, layout_child_test)
+    layout_state_set_test := vdk_state_set(app_layout_test, layout_state_test, 65280)
+    layout_render_test := vdk_app_render(app_layout_test)
+    layout_pixels_test := vdk_app_pixel_buffer(app_layout_test)
+    layout_pixel_test := mem::baca_u64(layout_pixels_test, (14 * 64 + 14) * 8)
+    layout_renderer_ok := layout_bind_test == 1 and layout_state_set_test == 1
+    layout_renderer_ok = layout_renderer_ok and layout_render_test == 1 and layout_pixel_test == 65280
+    kalau (layout_renderer_ok) {
+        arus::baris("OK:VDK-LAYOUT-03 state layout renderer pixel")
+    } kalau tidak {
+        gagal_layout = gagal_layout + 1
+        arus::baris("FAIL:VDK-LAYOUT-03")
+        arus::baris(layout_pixel_test)
+    }
+    layout_close_test := vdk_app_tutup(app_layout_test)
+    kalau (layout_close_test != 1) {
+        gagal_layout = gagal_layout + 1
+    }
+    balik gagal_layout
+}
+
 fu() hasil angka {
     gagal := 0
     app_buruk := vdk_app_buat(0, 1, 1, 1, 16, 16)
@@ -399,6 +474,12 @@ fu() hasil angka {
         gagal = gagal + 1
         arus::baris("FAIL:VDK-EVENT-06")
     }
+
+    layout_phase_result := uji_layout_phase3()
+    kalau (layout_phase_result != 0) {
+        gagal = gagal + 1
+    }
+
 
     doomed_event := vdk_component_buat(app_event, root_event, 4, 40, 40, 16, 16, 0)
     doomed_listener := vdk_event_on_cancel(app_event, doomed_event, 1)

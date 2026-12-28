@@ -30,6 +30,7 @@ trap cleanup EXIT
         "$ROOT/arsitek-vu/ui-kit/inti/aplikasi/renderer.vu" \
         "$ROOT/arsitek-vu/ui-kit/inti/aplikasi/events.vu" \
         "$ROOT/arsitek-vu/ui-kit/inti/aplikasi/input.vu" \
+        "$ROOT/arsitek-vu/ui-kit/inti/aplikasi/layout.vu" \
         "$ROOT/arsitek-vu/ui-kit/inti/aplikasi/mod.vu" \
         "$ROOT/uji/fixtures/vdk_core_runtime_body.vu"
     do

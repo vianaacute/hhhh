@@ -42,7 +42,7 @@ f vdk_app_buat(kapasitas_komponen: angka, kapasitas_state: angka, kapasitas_depe
     }
 
     ukuran := 192
-    ukuran = ukuran + kapasitas_komponen * 160
+    ukuran = ukuran + kapasitas_komponen * 352
     ukuran = ukuran + kapasitas_state * 32
     ukuran = ukuran + kapasitas_dependensi * 24
     ukuran = ukuran + kapasitas_resource * 32
@@ -53,7 +53,7 @@ f vdk_app_buat(kapasitas_komponen: angka, kapasitas_state: angka, kapasitas_depe
     }
 
     komponen := app + 192
-    state := komponen + kapasitas_komponen * 160
+    state := komponen + kapasitas_komponen * 352
     dependensi := state + kapasitas_state * 32
     resource := dependensi + kapasitas_dependensi * 24
     _w1 := mem::tulis_u64(app, 0, 20260721)

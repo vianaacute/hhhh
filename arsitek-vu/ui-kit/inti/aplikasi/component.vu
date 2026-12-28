@@ -10,7 +10,7 @@ f _vdk_component_ptr(app: angka, id: angka) hasil angka {
         balik 0
     }
     daftar := mem::baca_u64(app, 96)
-    balik daftar + (id - 1) * 160
+    balik daftar + (id - 1) * 352
 }
 
 f _vdk_component_di_bawah(app: angka, id: angka, leluhur: angka) hasil angka {
@@ -141,7 +141,7 @@ f vdk_component_buat(app: angka, parent_id: angka, jenis: angka, x: angka, y: an
     }
     id := jumlah + 1
     daftar := mem::baca_u64(app, 96)
-    node := daftar + (id - 1) * 160
+    node := daftar + (id - 1) * 352
     status_node := 0
     kalau (status_app == 1) {
         status_node = 1
@@ -173,6 +173,7 @@ f vdk_component_buat(app: angka, parent_id: angka, jenis: angka, x: angka, y: an
     _w21 := mem::tulis_u64(node, 128, 3158064)
     _w21a := mem::tulis_u64(node, 136, 1)
     _w21b := mem::tulis_u64(node, 144, 1)
+    _w21c := mem::tulis_u64(node, 152, 1)
 
     kalau (parent_id == 0) {
         _w22 := mem::tulis_u64(app, 168, id)
@@ -272,6 +273,38 @@ f vdk_component_kotor(app: angka, id: angka) hasil angka {
         balik 0
     }
     balik mem::baca_u64(node, 104)
+}
+
+f vdk_component_x(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(node, 48)
+}
+
+f vdk_component_y(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(node, 56)
+}
+
+f vdk_component_lebar(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(node, 64)
+}
+
+f vdk_component_tinggi(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(node, 72)
 }
 
 f vdk_component_selesaikan(app: angka, id: angka) hasil angka {
@@ -405,7 +438,7 @@ f _vdk_component_terlihat_aktif(app: angka, id: angka) hasil angka {
     langkah := 0
     selama (saat_ini != 0 and langkah <= jumlah) {
         node := _vdk_component_ptr(app, saat_ini)
-        kalau (node == 0 or mem::baca_u64(node, 40) != 1 or mem::baca_u64(node, 144) != 1) {
+        kalau (node == 0 or mem::baca_u64(node, 40) != 1 or mem::baca_u64(node, 144) != 1 or mem::baca_u64(node, 152) != 1) {
             balik 0
         }
         saat_ini = mem::baca_u64(node, 8)
@@ -426,8 +459,9 @@ f vdk_component_hit_test(app: angka, x: angka, y: angka) hasil angka {
     selama (id > 0) {
         node := _vdk_component_ptr(app, id)
         menerima := mem::baca_u64(node, 136) == 1
+        enabled := mem::baca_u64(node, 152) == 1
         terlihat := _vdk_component_terlihat_aktif(app, id) == 1
-        kalau (menerima and terlihat) {
+        kalau (enabled and menerima and terlihat) {
             masuk := hk_dalam_titik(x, y, mem::baca_u64(node, 48), mem::baca_u64(node, 56), mem::baca_u64(node, 64), mem::baca_u64(node, 72))
             kalau (masuk == 1) {
                 balik id
