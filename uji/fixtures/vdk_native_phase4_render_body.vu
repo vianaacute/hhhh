@@ -1,0 +1,110 @@
+f native_group(ok: angka, id: angka) hasil angka {
+    kalau (ok == 1) {
+        arus::baris("OK")
+        arus::baris(id)
+        balik 0
+    }
+    arus::baris("FAIL")
+    arus::baris(id)
+    balik 1
+}
+
+fu() hasil angka {
+    gagal := 0
+
+    app_primitives := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _primitives_start := vdk_app_mulai(app_primitives)
+    _primitives_init := vdk_native_init(app_primitives)
+    _primitives_begin := vdk_native_begin_frame(app_primitives)
+    _primitives_clear := vdk_native_clear(app_primitives, 0)
+    _primitives_line := vdk_native_line(app_primitives, 8, 8, 16, 16, 16711680, 255)
+    _primitives_circle := vdk_native_circle(app_primitives, 32, 32, 4, 65280, 255)
+    primitives_frame := vdk_native_frame(app_primitives)
+    line_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_primitives), (12 * 64 + 12) * 8)
+    circle_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_primitives), (32 * 64 + 32) * 8)
+    primitives_close := vdk_app_tutup(app_primitives)
+    gagal = gagal + native_group(primitives_frame == 1 and line_pixel == 16711680 and circle_pixel == 65280 and primitives_close == 1, 8)
+
+    text_measure := vdk_native_text_measure(65, 2)
+    app_text := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _text_start := vdk_app_mulai(app_text)
+    _text_init := vdk_native_init(app_text)
+    _text_begin := vdk_native_begin_frame(app_text)
+    _text_clear := vdk_native_clear(app_text, 0)
+    _text_draw := vdk_native_text(app_text, 20, 20, 65, 16777215, 255, 1)
+    text_frame := vdk_native_frame(app_text)
+    text_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_text), (21 * 64 + 21) * 8)
+    text_close := vdk_app_tutup(app_text)
+    gagal = gagal + native_group(text_measure == 12 and text_frame == 1 and text_pixel == 16777215 and text_close == 1, 9)
+
+    app_image := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _image_start := vdk_app_mulai(app_image)
+    _image_init := vdk_native_init(app_image)
+    image_ptr := mem::alok(32)
+    _image_pixel0 := mem::tulis_u64(image_ptr, 0, 128 * 16777216 + 65280)
+    _image_pixel1 := mem::tulis_u64(image_ptr, 8, 128 * 16777216 + 65280)
+    _image_pixel2 := mem::tulis_u64(image_ptr, 16, 128 * 16777216 + 65280)
+    _image_pixel3 := mem::tulis_u64(image_ptr, 24, 128 * 16777216 + 65280)
+    image_id := vdk_native_image_create(app_image, 2, 2, image_ptr, 2)
+    _image_begin := vdk_native_begin_frame(app_image)
+    _image_clear := vdk_native_clear(app_image, 0)
+    _image_draw := vdk_native_image(app_image, image_id, 8, 8, 4, 4, 255)
+    image_frame := vdk_native_frame(app_image)
+    image_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_image), (9 * 64 + 9) * 8)
+    image_destroy := vdk_native_image_destroy(app_image, image_id)
+    image_close := vdk_app_tutup(app_image)
+    gagal = gagal + native_group(image_id > 0 and image_frame == 1 and image_pixel == 32896 and image_destroy == 1 and image_close == 1, 10)
+
+    app_alpha := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _alpha_start := vdk_app_mulai(app_alpha)
+    _alpha_init := vdk_native_init(app_alpha)
+    _alpha_begin := vdk_native_begin_frame(app_alpha)
+    _alpha_clear := vdk_native_clear(app_alpha, 0)
+    _alpha_rect := vdk_native_rect(app_alpha, 8, 8, 4, 4, 16711680, 128)
+    alpha_frame := vdk_native_frame(app_alpha)
+    alpha_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_alpha), (10 * 64 + 10) * 8)
+    alpha_close := vdk_app_tutup(app_alpha)
+    gagal = gagal + native_group(alpha_frame == 1 and alpha_pixel == 8388608 and alpha_close == 1, 11)
+
+    app_clip := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _clip_start := vdk_app_mulai(app_clip)
+    _clip_init := vdk_native_init(app_clip)
+    _clip_begin := vdk_native_begin_frame(app_clip)
+    _clip_clear := vdk_native_clear(app_clip, 0)
+    _clip_set := vdk_native_clip(app_clip, 10, 10, 4, 4)
+    _clip_rect := vdk_native_rect(app_clip, 8, 8, 8, 8, 16711680, 255)
+    clip_frame := vdk_native_frame(app_clip)
+    clip_inside := mem::baca_u64(vdk_app_pixel_buffer(app_clip), (10 * 64 + 10) * 8)
+    clip_outside := mem::baca_u64(vdk_app_pixel_buffer(app_clip), (9 * 64 + 9) * 8)
+    clip_close := vdk_app_tutup(app_clip)
+    gagal = gagal + native_group(clip_frame == 1 and clip_inside == 16711680 and clip_outside == 0 and clip_close == 1, 12)
+
+    app_transform := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _transform_start := vdk_app_mulai(app_transform)
+    _transform_init := vdk_native_init(app_transform)
+    _transform_begin := vdk_native_begin_frame(app_transform)
+    _transform_clear := vdk_native_clear(app_transform, 0)
+    _transform_set := vdk_native_transform(app_transform, 10, 10, 2000)
+    _transform_rect := vdk_native_rect(app_transform, 1, 1, 2, 2, 16711680, 255)
+    transform_frame := vdk_native_frame(app_transform)
+    transform_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_transform), (12 * 64 + 12) * 8)
+    transform_close := vdk_app_tutup(app_transform)
+    gagal = gagal + native_group(transform_frame == 1 and transform_pixel == 16711680 and transform_close == 1, 13)
+
+    app_opacity := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _opacity_start := vdk_app_mulai(app_opacity)
+    _opacity_init := vdk_native_init(app_opacity)
+    _opacity_begin := vdk_native_begin_frame(app_opacity)
+    _opacity_clear := vdk_native_clear(app_opacity, 0)
+    _opacity_set := vdk_native_opacity(app_opacity, 128)
+    _opacity_rect := vdk_native_rect(app_opacity, 8, 8, 4, 4, 16711680, 255)
+    opacity_frame := vdk_native_frame(app_opacity)
+    opacity_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_opacity), (10 * 64 + 10) * 8)
+    opacity_close := vdk_app_tutup(app_opacity)
+    gagal = gagal + native_group(opacity_frame == 1 and opacity_pixel == 8388608 and opacity_close == 1, 14)
+
+    kalau (gagal == 0) {
+        balik 0
+    }
+    balik 1
+}

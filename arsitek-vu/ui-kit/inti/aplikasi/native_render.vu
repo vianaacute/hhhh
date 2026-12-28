@@ -19,7 +19,51 @@ f vdk_native_backend(app: angka) hasil angka {
 f vdk_native_init(app: angka) hasil angka {
     pool := _vdk_native_pool(app)
     kalau (pool == 0) {
-        balik 1
+        pool = mem::alok(4992)
+        kalau (pool == 0 or pool < 0) {
+            _g0 := _vdk_app_galat(app, 8)
+            balik 0
+        }
+        resource_count := mem::baca_u64(app, 72)
+        resource_capacity := mem::baca_u64(app, 80)
+        kalau (resource_count >= resource_capacity) {
+            _free0 := mem::bebas(pool, 4992)
+            _g1 := _vdk_app_galat(app, 8)
+            balik 0
+        }
+        resource := mem::baca_u64(app, 120)
+        resource_entry := resource + resource_count * 32
+        _r0 := mem::tulis_u64(resource_entry, 0, pool)
+        _r1 := mem::tulis_u64(resource_entry, 8, 4992)
+        _r2 := mem::tulis_u64(resource_entry, 16, 1)
+        _r3 := mem::tulis_u64(resource_entry, 24, 1)
+        _r4 := mem::tulis_u64(app, 72, resource_count + 1)
+        _r5 := mem::tulis_u64(app, 188, pool)
+        _r6 := mem::tulis_u64(pool, 16, 0)
+    } kalau tidak {
+        kalau (mem::baca_u64(pool, 16) == 1) {
+            balik 1
+        }
+    }
+    i := 0
+    selama (i < 64) {
+        cmd := pool + 128 + i * 64
+        j := 0
+        selama (j < 8) {
+            _i0 := mem::tulis_u64(cmd, j * 8, 0)
+            j = j + 1
+        }
+        i = i + 1
+    }
+    i := 0
+    selama (i < 16) {
+        image := pool + 4224 + i * 48
+        j := 0
+        selama (j < 6) {
+            _i1 := mem::tulis_u64(image, j * 8, 0)
+            j = j + 1
+        }
+        i = i + 1
     }
     w := mem::baca_u64(app, 128)
     h := mem::baca_u64(app, 136)
@@ -34,7 +78,8 @@ f vdk_native_init(app: angka) hasil angka {
     _i8 := mem::tulis_u64(pool, 80, 0)
     _i9 := mem::tulis_u64(pool, 88, w)
     _i10 := mem::tulis_u64(pool, 96, h)
-    _i11 := mem::tulis_u64(pool, 0, 0)
+    _i11 := mem::tulis_u64(pool, 104, 1000)
+    _i12 := mem::tulis_u64(pool, 0, 0)
     balik 1
 }
 
@@ -62,6 +107,8 @@ f _vdk_native_render_shutdown(app: angka) hasil angka {
     }
     _s3 := mem::tulis_u64(pool, 0, 0)
     _s4 := mem::tulis_u64(pool, 16, 0)
+    _s5 := vdk_app_resource_lepas(app, pool)
+    _s6 := mem::tulis_u64(app, 188, 0)
     balik 1
 }
 
@@ -75,7 +122,7 @@ f vdk_native_begin_frame(app: angka) hasil angka {
         balik 0
     }
     kalau (pool == 0) {
-        balik 1
+        balik 0
     }
     i := 0
     selama (i < 64) {
@@ -96,6 +143,9 @@ f vdk_native_begin_frame(app: angka) hasil angka {
     _b5 := mem::tulis_u64(pool, 88, w)
     _b6 := mem::tulis_u64(pool, 96, h)
     _b7 := mem::tulis_u64(pool, 16, 2)
+    _b8 := mem::tulis_u64(pool, 40, 0)
+    _b9 := mem::tulis_u64(pool, 48, 0)
+    _b10 := mem::tulis_u64(pool, 104, 1000)
     balik 1
 }
 
@@ -214,29 +264,35 @@ f _vdk_native_command(app: angka, type: angka, x: angka, y: angka, w: angka, h: 
 }
 
 f vdk_native_clear(app: angka, color: angka) hasil angka {
+    kalau (color < 0 or color > 16777215) {
+        balik 0
+    }
     balik _vdk_native_command(app, 1, 0, 0, mem::baca_u64(app, 128), mem::baca_u64(app, 136), color, 255, 0)
 }
 
 f vdk_native_rect(app: angka, x: angka, y: angka, w: angka, h: angka, color: angka, alpha: angka) hasil angka {
-    kalau (w < 0 or h < 0 or alpha < 0 or alpha > 255) {
+    kalau (w < 0 or h < 0 or alpha < 0 or alpha > 255 or color < 0 or color > 16777215) {
         balik 0
     }
     balik _vdk_native_command(app, 2, x, y, w, h, color, alpha, 0)
 }
 
 f vdk_native_rounded_rect(app: angka, x: angka, y: angka, w: angka, h: angka, radius: angka, color: angka, alpha: angka) hasil angka {
-    kalau (w < 0 or h < 0 or radius < 0 or alpha < 0 or alpha > 255) {
+    kalau (w < 0 or h < 0 or radius < 0 or alpha < 0 or alpha > 255 or color < 0 or color > 16777215) {
         balik 0
     }
     balik _vdk_native_command(app, 3, x, y, w, h, color, alpha, radius)
 }
 
 f vdk_native_line(app: angka, x0: angka, y0: angka, x1: angka, y1: angka, color: angka, alpha: angka) hasil angka {
+    kalau (alpha < 0 or alpha > 255 or color < 0 or color > 16777215) {
+        balik 0
+    }
     balik _vdk_native_command(app, 4, x0, y0, x1 - x0, y1 - y0, color, alpha, 0)
 }
 
 f vdk_native_circle(app: angka, cx: angka, cy: angka, radius: angka, color: angka, alpha: angka) hasil angka {
-    kalau (radius < 0 or alpha < 0 or alpha > 255) {
+    kalau (radius < 0 or alpha < 0 or alpha > 255 or color < 0 or color > 16777215) {
         balik 0
     }
     balik _vdk_native_command(app, 5, cx, cy, radius, radius, color, alpha, 0)
@@ -257,7 +313,7 @@ f vdk_native_opacity(app: angka, alpha: angka) hasil angka {
 }
 
 f vdk_native_transform(app: angka, tx: angka, ty: angka, scale1000: angka) hasil angka {
-    kalau (scale1000 < 0) {
+    kalau (scale1000 < 1) {
         balik 0
     }
     balik _vdk_native_command(app, 10, tx, ty, scale1000, scale1000, 0, 255, 0)
@@ -371,7 +427,7 @@ f _vdk_native_glyph_row(codepoint: angka, row: angka) hasil angka {
 f vdk_native_frame(app: angka) hasil angka {
     pool := _vdk_native_pool(app)
     kalau (pool == 0) {
-        balik 1
+        balik 0
     }
     kalau (mem::baca_u64(pool, 16) != 2) {
         balik 0
@@ -399,24 +455,39 @@ f vdk_native_frame(app: angka) hasil angka {
         kalau (alpha > 255) {
             alpha = 255
         }
-        kalau (type == 11) {
-            opacity = alpha
-        } kalau tidak {
-            kalau (alpha > opacity) {
-                alpha = opacity
+        kalau (type == 10) {
+            old_scale := mem::baca_u64(pool, 104)
+            old_tx := mem::baca_u64(pool, 40)
+            old_ty := mem::baca_u64(pool, 48)
+            new_scale := old_scale * w / 1000
+            kalau (new_scale < 1) {
+                new_scale = 1
             }
-            clip_x := mem::baca_u64(pool, 72)
-            clip_y := mem::baca_u64(pool, 80)
-            clip_w := mem::baca_u64(pool, 88)
-            clip_h := mem::baca_u64(pool, 96)
-            kalau (type == 1) {
+            _t0 := mem::tulis_u64(pool, 104, new_scale)
+            _t1 := mem::tulis_u64(pool, 40, old_tx + old_scale * x / 1000)
+            _t2 := mem::tulis_u64(pool, 48, old_ty + old_scale * y / 1000)
+        } kalau tidak {
+            kalau (type == 11) {
+                opacity = alpha
+            } kalau tidak {
+                kalau (alpha > opacity) {
+                    alpha = opacity
+                }
+                clip_x := mem::baca_u64(pool, 72)
+                clip_y := mem::baca_u64(pool, 80)
+                clip_w := mem::baca_u64(pool, 88)
+                clip_h := mem::baca_u64(pool, 96)
+                transform_scale := mem::baca_u64(pool, 104)
+                transform_tx := mem::baca_u64(pool, 40)
+                transform_ty := mem::baca_u64(pool, 48)
+                kalau (type == 1) {
                 _r0 := kg_kotak_bulat(canvas, clip_x, clip_y, clip_w, clip_h, 0, color, alpha)
             } kalau tidak {
                 kalau (type == 2) {
-                    _r1 := kg_kotak_bulat(canvas, x, y, w, h, 0, color, alpha)
+                    _r1 := kg_kotak_bulat(canvas, transform_tx + x * transform_scale / 1000, transform_ty + y * transform_scale / 1000, w * transform_scale / 1000, h * transform_scale / 1000, 0, color, alpha)
                 } kalau tidak {
                     kalau (type == 3) {
-                        _r2 := kg_kotak_bulat(canvas, x, y, w, h, extra, color, alpha)
+                        _r2 := kg_kotak_bulat(canvas, transform_tx + x * transform_scale / 1000, transform_ty + y * transform_scale / 1000, w * transform_scale / 1000, h * transform_scale / 1000, extra, color, alpha)
                     } kalau tidak {
                         kalau (type == 4) {
                             lx := x
@@ -527,10 +598,18 @@ f vdk_native_frame(app: angka) hasil angka {
                                                 selama (dx < dst_w) {
                                                     sx := dx * src_w / dst_w
                                                     pixel := mem::baca_u64(src_ptr, (sy * src_w + sx) * 8)
+                                                    pixel_alpha := alpha
+                                                    pixel_rgb := pixel
+                                                    format := mem::baca_u64(image, 32)
+                                                    kalau (format == 2) {
+                                                        pixel_alpha = (pixel / 16777216) % 256
+                                                        pixel_rgb = pixel % 16777216
+                                                        pixel_alpha = pixel_alpha * alpha / 255
+                                                    }
                                                     px := x + dx
                                                     py := y + dy
                                                     kalau (px >= clip_x and px < clip_x + clip_w and py >= clip_y and py < clip_y + clip_h) {
-                                                        _r6 := kg_titik_blend(canvas, px, py, pixel, alpha)
+                                                        _r6 := kg_titik_blend(canvas, px, py, pixel_rgb, pixel_alpha)
                                                     }
                                                     dx = dx + 1
                                                 }
@@ -539,10 +618,37 @@ f vdk_native_frame(app: angka) hasil angka {
                                         }
                                     } kalau tidak {
                                         kalau (type == 8) {
-                                            _cl0 := mem::tulis_u64(pool, 72, x)
-                                            _cl1 := mem::tulis_u64(pool, 80, y)
-                                            _cl2 := mem::tulis_u64(pool, 88, w)
-                                            _cl3 := mem::tulis_u64(pool, 96, h)
+                                            clip_left := x
+                                            clip_top := y
+                                            clip_right := x + w
+                                            clip_bottom := y + h
+                                            old_left := mem::baca_u64(pool, 72)
+                                            old_top := mem::baca_u64(pool, 80)
+                                            old_right := old_left + mem::baca_u64(pool, 88)
+                                            old_bottom := old_top + mem::baca_u64(pool, 96)
+                                            kalau (clip_left < old_left) {
+                                                clip_left = old_left
+                                            }
+                                            kalau (clip_top < old_top) {
+                                                clip_top = old_top
+                                            }
+                                            kalau (clip_right > old_right) {
+                                                clip_right = old_right
+                                            }
+                                            kalau (clip_bottom > old_bottom) {
+                                                clip_bottom = old_bottom
+                                            }
+                                            kalau (clip_right > clip_left and clip_bottom > clip_top) {
+                                                _cl0 := mem::tulis_u64(pool, 72, clip_left)
+                                                _cl1 := mem::tulis_u64(pool, 80, clip_top)
+                                                _cl2 := mem::tulis_u64(pool, 88, clip_right - clip_left)
+                                                _cl3 := mem::tulis_u64(pool, 96, clip_bottom - clip_top)
+                                            } kalau tidak {
+                                                _cl4 := mem::tulis_u64(pool, 72, 0)
+                                                _cl5 := mem::tulis_u64(pool, 80, 0)
+                                                _cl6 := mem::tulis_u64(pool, 88, 0)
+                                                _cl7 := mem::tulis_u64(pool, 96, 0)
+                                            }
                                         }
                                     }
                                 }
@@ -551,6 +657,7 @@ f vdk_native_frame(app: angka) hasil angka {
                     }
                 }
             }
+        }
         }
         i = i + 1
     }

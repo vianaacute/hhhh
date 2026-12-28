@@ -1,0 +1,101 @@
+f native_group(ok: angka, id: angka) hasil angka {
+    kalau (ok == 1) {
+        arus::baris("OK")
+        arus::baris(id)
+        balik 0
+    }
+    arus::baris("FAIL")
+    arus::baris(id)
+    balik 1
+}
+
+fu() hasil angka {
+    gagal := 0
+
+    app_resource := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _resource_start := vdk_app_mulai(app_resource)
+    _resource_init := vdk_native_init(app_resource)
+    resource_shutdown := vdk_native_shutdown(app_resource)
+    resource_backend := vdk_native_backend(app_resource)
+    resource_close := vdk_app_tutup(app_resource)
+    gagal = gagal + native_group(resource_shutdown == 1 and resource_backend == 0 and resource_close == 1, 15)
+
+    app_bounds := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _bounds_start := vdk_app_mulai(app_bounds)
+    _bounds_init := vdk_native_init(app_bounds)
+    _bounds_begin := vdk_native_begin_frame(app_bounds)
+    _bounds_clear := vdk_native_clear(app_bounds, 0)
+    _bounds_rect := vdk_native_rect(app_bounds, 0 - 2, 0 - 2, 4, 4, 16711680, 255)
+    bounds_frame := vdk_native_frame(app_bounds)
+    bounds_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_bounds), 0)
+    bounds_close := vdk_app_tutup(app_bounds)
+    gagal = gagal + native_group(bounds_frame == 1 and bounds_pixel == 16711680 and bounds_close == 1, 16)
+
+    app_fallback := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _fallback_start := vdk_app_mulai(app_fallback)
+    _fallback_init := vdk_native_init(app_fallback)
+    fallback_backend := vdk_native_backend(app_fallback)
+    _fallback_begin := vdk_native_begin_frame(app_fallback)
+    _fallback_clear := vdk_native_clear(app_fallback, 0)
+    _fallback_rect := vdk_native_rect(app_fallback, 8, 8, 4, 4, 65280, 255)
+    fallback_frame := vdk_native_frame(app_fallback)
+    fallback_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_fallback), (10 * 64 + 10) * 8)
+    fallback_close := vdk_app_tutup(app_fallback)
+    gagal = gagal + native_group(fallback_backend == 3 and fallback_frame == 1 and fallback_pixel == 65280 and fallback_close == 1, 17)
+
+    app_layout := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    layout_root := vdk_component_buat(app_layout, 0, 1, 0, 0, 64, 64, 0)
+    layout_child := vdk_component_buat(app_layout, layout_root, 2, 8, 8, 16, 16, 0)
+    _layout_fixed := vdk_layout_fixed(app_layout, layout_child, 16, 16)
+    _layout_start := vdk_app_mulai(app_layout)
+    _layout_run := vdk_layout_run(app_layout)
+    _layout_init := vdk_native_init(app_layout)
+    layout_frame := vdk_native_frame_from_layout(app_layout)
+    layout_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_layout), (14 * 64 + 14) * 8)
+    layout_close := vdk_app_tutup(app_layout)
+    gagal = gagal + native_group(layout_frame == 1 and layout_pixel == 3421236 and layout_close == 1, 18)
+
+    app_state := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    state_root := vdk_component_buat(app_state, 0, 1, 0, 0, 64, 64, 0)
+    state_child := vdk_component_buat(app_state, state_root, 2, 8, 8, 16, 16, 0)
+    state_id := vdk_state_buat(app_state, 16711680)
+    _state_bind := vdk_state_ikat(app_state, state_id, state_child)
+    _state_start := vdk_app_mulai(app_state)
+    _state_init := vdk_native_init(app_state)
+    _state_set := vdk_state_set(app_state, state_id, 65280)
+    state_frame := vdk_native_frame_from_layout(app_state)
+    state_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_state), (14 * 64 + 14) * 8)
+    state_close := vdk_app_tutup(app_state)
+    gagal = gagal + native_group(state_frame == 1 and state_pixel == 65280 and state_close == 1, 19)
+
+    app_regression := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _regression_start := vdk_app_mulai(app_regression)
+    _regression_init := vdk_native_init(app_regression)
+    _regression_begin := vdk_native_begin_frame(app_regression)
+    _regression_clear := vdk_native_clear(app_regression, 3158064)
+    _regression_rect := vdk_native_rect(app_regression, 8, 8, 8, 8, 16711680, 255)
+    regression_frame := vdk_native_frame(app_regression)
+    regression_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_regression), (12 * 64 + 12) * 8)
+    regression_bg := mem::baca_u64(vdk_app_pixel_buffer(app_regression), (2 * 64 + 2) * 8)
+    regression_close := vdk_app_tutup(app_regression)
+    gagal = gagal + native_group(regression_frame == 1 and regression_pixel == 16711680 and regression_bg == 3158064 and regression_close == 1, 20)
+
+    app_nested_clip := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _nested_start := vdk_app_mulai(app_nested_clip)
+    _nested_init := vdk_native_init(app_nested_clip)
+    _nested_begin := vdk_native_begin_frame(app_nested_clip)
+    _nested_clear := vdk_native_clear(app_nested_clip, 0)
+    _nested_clip1 := vdk_native_clip(app_nested_clip, 8, 8, 16, 16)
+    _nested_clip2 := vdk_native_clip(app_nested_clip, 12, 12, 8, 8)
+    _nested_rect := vdk_native_rect(app_nested_clip, 8, 8, 16, 16, 16711680, 255)
+    nested_frame := vdk_native_frame(app_nested_clip)
+    nested_inside := mem::baca_u64(vdk_app_pixel_buffer(app_nested_clip), (12 * 64 + 12) * 8)
+    nested_outside := mem::baca_u64(vdk_app_pixel_buffer(app_nested_clip), (10 * 64 + 10) * 8)
+    nested_close := vdk_app_tutup(app_nested_clip)
+    gagal = gagal + native_group(nested_frame == 1 and nested_inside == 16711680 and nested_outside == 0 and nested_close == 1, 21)
+
+    kalau (gagal == 0) {
+        balik 0
+    }
+    balik 1
+}

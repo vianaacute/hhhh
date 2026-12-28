@@ -1,0 +1,3995 @@
+masukan <arus>
+masukan <mem>
+masukan <teks>
+masukan <berkas>
+masukan <bit>
+f sh_keadaan_sah(kode: angka) hasil angka {
+    kalau (kode < 0) {
+        balik 0
+    }
+    kalau (kode > 4) {
+        balik 0
+    }
+    balik 1
+}
+
+f sh_boleh_transisi(dari: angka, ke: angka) hasil angka {
+    s1 := sh_keadaan_sah(dari)
+    kalau (s1 == 0) {
+        balik 0
+    }
+    s2 := sh_keadaan_sah(ke)
+    kalau (s2 == 0) {
+        balik 0
+    }
+    kalau (dari == 0) {
+        kalau (ke == 1) {
+            balik 1
+        }
+        balik 0
+    }
+    kalau (dari == 1) {
+        kalau (ke == 2) {
+            balik 1
+        }
+        kalau (ke == 3) {
+            balik 1
+        }
+        balik 0
+    }
+    kalau (dari == 2) {
+        kalau (ke == 1) {
+            balik 1
+        }
+        kalau (ke == 3) {
+            balik 1
+        }
+        balik 0
+    }
+    kalau (dari == 3) {
+        kalau (ke == 1) {
+            balik 1
+        }
+        kalau (ke == 4) {
+            balik 1
+        }
+        balik 0
+    }
+    balik 0
+}
+
+f sh_transisi(dari: angka, ke: angka) hasil angka {
+    ok := sh_boleh_transisi(dari, ke)
+    kalau (ok == 1) {
+        balik ke
+    }
+    balik dari
+}
+
+f sh_wajib_simpan(keadaan: angka) hasil angka {
+    kalau (keadaan == 2) {
+        balik 1
+    }
+    kalau (keadaan == 3) {
+        balik 1
+    }
+    balik 0
+}
+
+
+f kg_klem(v: angka, lo: angka, hi: angka) hasil angka {
+    kalau (v < lo) {
+        balik lo
+    }
+    kalau (v > hi) {
+        balik hi
+    }
+    balik v
+}
+
+f kg_rgb(r: angka, g: angka, b: angka) hasil angka {
+    rc := kg_klem(r, 0, 255)
+    gc := kg_klem(g, 0, 255)
+    bc := kg_klem(b, 0, 255)
+    val := rc * 65536 + gc * 256 + bc
+    balik val
+}
+
+f kg_buat(w: angka, h: angka) hasil angka {
+    hdr := mem::alok(32)
+    kalau (hdr == 0) {
+        balik 0
+    }
+    px_len := w * h * 8
+    px := mem::alok(px_len)
+    kalau (px == 0) {
+        _m1 := mem::bebas(hdr, 32)
+        balik 0
+    }
+    _m2 := mem::tulis_u64(hdr, 0, w)
+    _m3 := mem::tulis_u64(hdr, 8, h)
+    _m4 := mem::tulis_u64(hdr, 16, px)
+    _m5 := mem::tulis_u64(hdr, 24, px_len)
+    balik hdr
+}
+
+f kg_tutup(kg: angka) hasil angka {
+    kalau (kg == 0) {
+        balik 0
+    }
+    px := mem::baca_u64(kg, 16)
+    px_len := mem::baca_u64(kg, 24)
+    kalau (px != 0) {
+        _m6 := mem::bebas(px, px_len)
+    }
+    _m7 := mem::bebas(kg, 32)
+    balik 1
+}
+
+f kg_titik_rgb(kg: angka, x: angka, y: angka, rgb: angka) hasil angka {
+    w := mem::baca_u64(kg, 0)
+    h := mem::baca_u64(kg, 8)
+    kalau (x < 0) {
+        balik 0
+    }
+    kalau (y < 0) {
+        balik 0
+    }
+    kalau (x >= w) {
+        balik 0
+    }
+    kalau (y >= h) {
+        balik 0
+    }
+    px := mem::baca_u64(kg, 16)
+    off := (y * w + x) * 8
+    _m8 := mem::tulis_u64(px, off, rgb)
+    balik 1
+}
+
+f kg_titik_blend(kg: angka, x: angka, y: angka, rgb: angka, a: angka) hasil angka {
+    kalau (a <= 0) {
+        balik 0
+    }
+    kalau (a >= 255) {
+        balik kg_titik_rgb(kg, x, y, rgb)
+    }
+    w := mem::baca_u64(kg, 0)
+    h := mem::baca_u64(kg, 8)
+    kalau (x < 0) {
+        balik 0
+    }
+    kalau (y < 0) {
+        balik 0
+    }
+    kalau (x >= w) {
+        balik 0
+    }
+    kalau (y >= h) {
+        balik 0
+    }
+    sr := (rgb / 65536) % 256
+    sg := (rgb / 256) % 256
+    sb := rgb % 256
+    px := mem::baca_u64(kg, 16)
+    off := (y * w + x) * 8
+    cur := mem::baca_u64(px, off)
+    dr := (cur / 65536) % 256
+    dg := (cur / 256) % 256
+    db := cur % 256
+    ia := 255 - a
+    nr := (sr * a + dr * ia) / 255
+    ng := (sg * a + dg * ia) / 255
+    nb := (sb * a + db * ia) / 255
+    val := kg_rgb(nr, ng, nb)
+    _m9 := mem::tulis_u64(px, off, val)
+    balik 1
+}
+
+f kg_gradien_v(kg: angka, r0: angka, g0: angka, b0: angka, r1: angka, g1: angka, b1: angka) hasil angka {
+    w := mem::baca_u64(kg, 0)
+    h := mem::baca_u64(kg, 8)
+    px := mem::baca_u64(kg, 16)
+    den := h - 1
+    kalau (den < 1) {
+        den = 1
+    }
+    y := 0
+    selama (y < h) {
+        rv := r0 + ((r1 - r0) * y) / den
+        gv := g0 + ((g1 - g0) * y) / den
+        bv := b0 + ((b1 - b0) * y) / den
+        val := kg_rgb(rv, gv, bv)
+        base := y * w * 8
+        x := 0
+        selama (x < w) {
+            off := base + x * 8
+            _m10 := mem::tulis_u64(px, off, val)
+            x = x + 1
+        }
+        y = y + 1
+    }
+    balik 1
+}
+
+f kg_kotak_bulat(kg: angka, x0: angka, y0: angka, lw: angka, lh: angka, rad: angka, rgb: angka, a: angka) hasil angka {
+    w := mem::baca_u64(kg, 0)
+    h := mem::baca_u64(kg, 8)
+    kalau (lw <= 0) {
+        balik 0
+    }
+    kalau (lh <= 0) {
+        balik 0
+    }
+    x1 := x0 + lw
+    y1 := y0 + lh
+    cx0 := kg_klem(x0, 0, w)
+    cy0 := kg_klem(y0, 0, h)
+    cx1 := kg_klem(x1, 0, w)
+    cy1 := kg_klem(y1, 0, h)
+    max_r := lw / 2
+    mr2 := lh / 2
+    kalau (mr2 < max_r) {
+        max_r = mr2
+    }
+    rr := kg_klem(rad, 0, max_r)
+    r2 := rr * rr
+    y := cy0
+    selama (y < cy1) {
+        dy := 0
+        kalau (rr > 0) {
+            ytop := y0 + rr
+            ybot := y1 - rr
+            kalau (y < ytop) {
+                dy = ytop - y
+            } kalau tidak {
+                kalau (y >= ybot) {
+                    dy = y - ybot + 1
+                }
+            }
+        }
+        dy2 := dy * dy
+        x := cx0
+        selama (x < cx1) {
+            gambar := 1
+            kalau (rr > 0) {
+                kalau (dy2 > 0) {
+                    dx := 0
+                    xl := x0 + rr
+                    xr := x1 - rr
+                    kalau (x < xl) {
+                        dx = xl - x
+                    } kalau tidak {
+                        kalau (x >= xr) {
+                            dx = x - xr + 1
+                        }
+                    }
+                    jarak := dx * dx + dy2
+                    kalau (jarak > r2) {
+                        gambar = 0
+                    }
+                }
+            }
+            kalau (gambar == 1) {
+                kg_titik_blend(kg, x, y, rgb, a)
+            }
+            x = x + 1
+        }
+        y = y + 1
+    }
+    balik 1
+}
+
+f kg_bingkai_bulat(kg: angka, x0: angka, y0: angka, lw: angka, lh: angka, rad: angka, rgb: angka, a: angka) hasil angka {
+    w := mem::baca_u64(kg, 0)
+    h := mem::baca_u64(kg, 8)
+    kalau (lw <= 2) {
+        balik 0
+    }
+    kalau (lh <= 2) {
+        balik 0
+    }
+    x1 := x0 + lw
+    y1 := y0 + lh
+    cx0 := kg_klem(x0, 0, w)
+    cy0 := kg_klem(y0, 0, h)
+    cx1 := kg_klem(x1, 0, w)
+    cy1 := kg_klem(y1, 0, h)
+    max_r := lw / 2
+    mr2 := lh / 2
+    kalau (mr2 < max_r) {
+        max_r = mr2
+    }
+    rr := kg_klem(rad, 0, max_r)
+    r2_out := rr * rr
+    ri := rr - 1
+    kalau (ri < 0) {
+        ri = 0
+    }
+    r2_in := ri * ri
+    y := cy0
+    selama (y < cy1) {
+        dy := 0
+        kalau (rr > 0) {
+            ytop := y0 + rr
+            ybot := y1 - rr
+            kalau (y < ytop) {
+                dy = ytop - y
+            } kalau tidak {
+                kalau (y >= ybot) {
+                    dy = y - ybot + 1
+                }
+            }
+        }
+        dy2 := dy * dy
+        x := cx0
+        selama (x < cx1) {
+            dx := 0
+            kalau (rr > 0) {
+                xl := x0 + rr
+                xr := x1 - rr
+                kalau (x < xl) {
+                    dx = xl - x
+                } kalau tidak {
+                    kalau (x >= xr) {
+                        dx = x - xr + 1
+                    }
+                }
+            }
+            jarak := dx * dx + dy2
+            tepi := 0
+            kalau (x == x0) {
+                tepi = 1
+            }
+            kalau (x == x1 - 1) {
+                tepi = 1
+            }
+            kalau (y == y0) {
+                tepi = 1
+            }
+            kalau (y == y1 - 1) {
+                tepi = 1
+            }
+            gambar := 0
+            kalau (tepi == 1) {
+                kalau (jarak <= r2_out) {
+                    gambar = 1
+                }
+            } kalau tidak {
+                kalau (dx > 0) {
+                    kalau (dy > 0) {
+                        kalau (jarak <= r2_out) {
+                            kalau (jarak >= r2_in) {
+                                gambar = 1
+                            }
+                        }
+                    }
+                }
+            }
+            kalau (gambar == 1) {
+                kg_titik_blend(kg, x, y, rgb, a)
+            }
+            x = x + 1
+        }
+        y = y + 1
+    }
+    balik 1
+}
+
+f kg_gambar_panel(kg: angka, x: angka, y: angka, st: angka) hasil angka {
+    kalau (st == 0) {
+        balik 0
+    }
+    z := mem::baca_u64(st, 0)
+    pw := mem::baca_u64(st, 8)
+    ph := mem::baca_u64(st, 16)
+    pr := mem::baca_u64(st, 24)
+    bv := mem::baca_u64(st, 32)
+    tint := mem::baca_u64(st, 48)
+    gl := mem::baca_u64(st, 56)
+    lg := mem::baca_u64(st, 64)
+    tema := mem::baca_u64(st, 80)
+
+    kalau (z > 0) {
+        bay_y := y + 4
+        bay_a := 42
+        kalau (z >= 2) {
+            bay_y = y + 7
+            bay_a = 68
+        }
+        kg_kotak_bulat(kg, x, bay_y, pw, ph, pr, 0, bay_a)
+    }
+
+    srgb := kg_rgb(30, 41, 59)
+    kalau (tema == 0) {
+        srgb = kg_rgb(248, 250, 252)
+    }
+    opas := tint * 220 / 1000
+    opas = kg_klem(opas, 120, 232)
+    kg_kotak_bulat(kg, x, y, pw, ph, pr, srgb, opas)
+
+    kalau (lg == 1) {
+        hrgb := kg_rgb(180, 200, 225)
+        ha := 68
+        kalau (tema == 0) {
+            hrgb = kg_rgb(255, 255, 255)
+            ha = 135
+        }
+        kalau (bv > 0) {
+            hl_h := ph / 3
+            kalau (hl_h > 14) {
+                hl_h = 14
+            }
+            kg_kotak_bulat(kg, x + 2, y + 1, pw - 4, hl_h, pr - 1, hrgb, 24)
+        }
+        kg_bingkai_bulat(kg, x, y, pw, ph, pr, hrgb, ha)
+    }
+    kalau (gl > 0) {
+        wrgb := kg_rgb(255, 255, 255)
+        kg_bingkai_bulat(kg, x, y, pw, ph, pr, wrgb, 42)
+    }
+    balik 1
+}
+
+f kg_gambar_sakelar(kg: angka, x: angka, y: angka, st: angka, aktif: angka, rgb: angka) hasil angka {
+    pw := mem::baca_u64(st, 8)
+    ph := mem::baca_u64(st, 16)
+    pr := ph / 2
+    kalau (aktif == 1) {
+        kg_kotak_bulat(kg, x, y, pw, ph, pr, rgb, 255)
+    } kalau tidak {
+        kg_gambar_panel(kg, x, y, st)
+    }
+    kd := ph - 6
+    kx := x + 3
+    kalau (aktif == 1) {
+        kx = x + pw - kd - 3
+    }
+    krgb := kg_rgb(245, 247, 250)
+    kg_kotak_bulat(kg, kx, y + 3, kd, kd, kd / 2, krgb, 255)
+    balik 1
+}
+
+f kg_gambar_slider(kg: angka, x: angka, y: angka, st: angka, nilai: angka, rgb: angka) hasil angka {
+    pw := mem::baca_u64(st, 8)
+    ph := mem::baca_u64(st, 16)
+    nv := kg_klem(nilai, 0, 100)
+    track_h := 8
+    ty := y + (ph - track_h) / 2
+    trgb := kg_rgb(71, 85, 105)
+    kg_kotak_bulat(kg, x, ty, pw, track_h, 4, trgb, 190)
+    fill_w := (pw * nv) / 100
+    kalau (fill_w > 0) {
+        kg_kotak_bulat(kg, x, ty, fill_w, track_h, 4, rgb, 255)
+    }
+    kd := ph
+    kx := x + fill_w - kd / 2
+    kx_max := x + pw - kd
+    kalau (kx < x) {
+        kx = x
+    }
+    kalau (kx > kx_max) {
+        kx = kx_max
+    }
+    kg_kotak_bulat(kg, kx, y + 2, kd, kd, kd / 2, 0, 60)
+    krgb := kg_rgb(248, 250, 252)
+    kg_kotak_bulat(kg, kx, y, kd, kd, kd / 2, krgb, 255)
+    balik 1
+}
+
+f kg_gambar_progres(kg: angka, x: angka, y: angka, st: angka, nilai: angka, rgb: angka) hasil angka {
+    pw := mem::baca_u64(st, 8)
+    ph := mem::baca_u64(st, 16)
+    nv := kg_klem(nilai, 0, 100)
+    kg_gambar_panel(kg, x, y, st)
+    fill_w := ((pw - 2) * nv) / 100
+    kalau (fill_w > 2) {
+        kg_kotak_bulat(kg, x + 1, y + 1, fill_w, ph - 2, (ph - 2) / 2, rgb, 255)
+    }
+    balik 1
+}
+
+f kg_gambar_segment(kg: angka, x: angka, y: angka, st: angka, jml: angka, aktif: angka, rgb: angka) hasil angka {
+    pw := mem::baca_u64(st, 8)
+    ph := mem::baca_u64(st, 16)
+    jt := jml
+    kalau (jt < 2) {
+        jt = 2
+    }
+    ak := kg_klem(aktif, 0, jt - 1)
+    kg_gambar_panel(kg, x, y, st)
+    sw := (pw - 8) / jt
+    sx := x + 4 + ak * sw
+    kg_kotak_bulat(kg, sx, y + 4, sw, ph - 8, (ph - 8) / 2, rgb, 255)
+    balik 1
+}
+
+f kg_gambar_tabbawah(kg: angka, x: angka, y: angka, st: angka, jml: angka, aktif: angka, rgb: angka) hasil angka {
+    pw := mem::baca_u64(st, 8)
+    ph := mem::baca_u64(st, 16)
+    jt := jml
+    kalau (jt < 1) {
+        jt = 1
+    }
+    ak := kg_klem(aktif, 0, jt - 1)
+    kg_gambar_panel(kg, x, y, st)
+    sw := (pw - 12) / jt
+    c_aktif := kg_rgb(248, 250, 252)
+    c_non := kg_rgb(148, 163, 184)
+    i := 0
+    selama (i < jt) {
+        tx := x + 6 + i * sw
+        kalau (i == ak) {
+            kg_kotak_bulat(kg, tx + 2, y + 6, sw - 4, ph - 12, (ph - 12) / 2, rgb, 235)
+            kg_kotak_bulat(kg, tx + sw / 2 - 10, y + ph / 2 - 6, 20, 12, 6, c_aktif, 255)
+        } kalau tidak {
+            kg_kotak_bulat(kg, tx + sw / 2 - 9, y + ph / 2 - 5, 18, 10, 5, c_non, 175)
+        }
+        i = i + 1
+    }
+    balik 1
+}
+
+f kg_gambar_chip(kg: angka, x: angka, y: angka, st: angka, aktif: angka, rgb: angka) hasil angka {
+    pw := mem::baca_u64(st, 8)
+    ph := mem::baca_u64(st, 16)
+    pr := mem::baca_u64(st, 24)
+    kalau (aktif == 1) {
+        kg_kotak_bulat(kg, x, y, pw, ph, pr, rgb, 235)
+        wrgb := kg_rgb(255, 255, 255)
+        kg_bingkai_bulat(kg, x, y, pw, ph, pr, wrgb, 90)
+    } kalau tidak {
+        kg_gambar_panel(kg, x, y, st)
+    }
+    trgb := kg_rgb(226, 232, 240)
+    kg_kotak_bulat(kg, x + 14, y + ph / 2 - 4, pw - 28, 8, 4, trgb, 215)
+    balik 1
+}
+
+f kg_gambar_badge(kg: angka, x: angka, y: angka, st: angka, rgb: angka) hasil angka {
+    pw := mem::baca_u64(st, 8)
+    ph := mem::baca_u64(st, 16)
+    pr := ph / 2
+    kg_kotak_bulat(kg, x, y, pw, ph, pr, rgb, 255)
+    wrgb := kg_rgb(255, 255, 255)
+    kg_bingkai_bulat(kg, x, y, pw, ph, pr, wrgb, 130)
+    balik 1
+}
+
+f kg_u32le(v: angka) hasil teks {
+    b0 := v % 256
+    v1 := v / 256
+    b1 := v1 % 256
+    v2 := v1 / 256
+    b2 := v2 % 256
+    v3 := v2 / 256
+    b3 := v3 % 256
+    c0 := teks::dari_byte(b0 + 0)
+    c1 := teks::dari_byte(b1 + 0)
+    c2 := teks::dari_byte(b2 + 0)
+    c3 := teks::dari_byte(b3 + 0)
+    out := ""
+    out = out + c0
+    out = out + c1
+    out = out + c2
+    out = out + c3
+    balik out
+}
+
+f kg_u16le(v: angka) hasil teks {
+    b0 := v % 256
+    v1 := v / 256
+    b1 := v1 % 256
+    c0 := teks::dari_byte(b0 + 0)
+    c1 := teks::dari_byte(b1 + 0)
+    out := ""
+    out = out + c0
+    out = out + c1
+    balik out
+}
+
+f kg_simpan_bmp(kg: angka, jalur: teks) hasil angka {
+    w := mem::baca_u64(kg, 0)
+    h := mem::baca_u64(kg, 8)
+    px := mem::baca_u64(kg, 16)
+    row_raw := w * 3
+    pad := (4 - (row_raw % 4)) % 4
+    row_sz := row_raw + pad
+    img_sz := row_sz * h
+    file_sz := 54 + img_sz
+
+    out := ""
+    bm_b := teks::dari_byte(66 + 0)
+    bm_m := teks::dari_byte(77 + 0)
+    out = out + bm_b
+    out = out + bm_m
+    h_fs := kg_u32le(file_sz)
+    out = out + h_fs
+    h_z4 := kg_u32le(0)
+    out = out + h_z4
+    h_off := kg_u32le(54)
+    out = out + h_off
+    h_dib := kg_u32le(40)
+    out = out + h_dib
+    h_w := kg_u32le(w)
+    out = out + h_w
+    h_h := kg_u32le(h)
+    out = out + h_h
+    h_pl := kg_u16le(1)
+    out = out + h_pl
+    h_bpp := kg_u16le(24)
+    out = out + h_bpp
+    out = out + h_z4
+    h_is := kg_u32le(img_sz)
+    out = out + h_is
+    out = out + h_z4
+    out = out + h_z4
+    out = out + h_z4
+    out = out + h_z4
+
+    c_pad := teks::dari_byte(0 + 0)
+    y := h - 1
+    selama (y >= 0) {
+        row_base := y * w * 8
+        x := 0
+        selama (x < w) {
+            off := row_base + x * 8
+            cur := mem::baca_u64(px, off)
+            rv := (cur / 65536) % 256
+            gv := (cur / 256) % 256
+            bv := cur % 256
+            cb := teks::dari_byte(bv + 0)
+            cg := teks::dari_byte(gv + 0)
+            cr := teks::dari_byte(rv + 0)
+            out = out + cb
+            out = out + cg
+            out = out + cr
+            x = x + 1
+        }
+        p := 0
+        selama (p < pad) {
+            out = out + c_pad
+            p = p + 1
+        }
+        y = y - 1
+    }
+    berkas::tulis("hasil/preview_berry_shop.bmp", gadai baca out)
+    balik 1
+}
+
+// Vue-Lang VDK runtime core: bounded application context and explicit ownership.
+
+f _vdk_app_valid(app: angka) hasil angka {
+    kalau (app == 0) {
+        balik 0
+    }
+    kalau (mem::baca_u64(app, 0) != 20260721) {
+        balik 0
+    }
+    balik 1
+}
+
+f _vdk_app_galat(app: angka, kode: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 1) {
+        _w0 := mem::tulis_u64(app, 16, kode)
+    }
+    balik 0
+}
+
+f vdk_app_buat(kapasitas_komponen: angka, kapasitas_state: angka, kapasitas_dependensi: angka, kapasitas_resource: angka, lebar: angka, tinggi: angka) hasil angka {
+    kalau (kapasitas_komponen < 1 atau kapasitas_komponen > 512) {
+        balik 0
+    }
+    kalau (kapasitas_state < 1 atau kapasitas_state > 4096) {
+        balik 0
+    }
+    kalau (kapasitas_dependensi < 1 atau kapasitas_dependensi > 8192) {
+        balik 0
+    }
+    kalau (kapasitas_resource < 1 atau kapasitas_resource > 32) {
+        balik 0
+    }
+    kalau (lebar < 1 atau lebar > 4096 atau tinggi < 1 atau tinggi > 4096) {
+        balik 0
+    }
+    piksel := lebar * tinggi
+    kalau (piksel > 4194304) {
+        balik 0
+    }
+
+    ukuran := 192
+    ukuran = ukuran + kapasitas_komponen * 352
+    ukuran = ukuran + kapasitas_state * 32
+    ukuran = ukuran + kapasitas_dependensi * 24
+    ukuran = ukuran + kapasitas_resource * 32
+    ukuran = ukuran + 112 + kapasitas_dependensi * 72 + 16 * 24
+    app := mem::alok(ukuran)
+    kalau (app == 0 atau app < 0) {
+        balik 0
+    }
+
+    komponen := app + 192
+    state := komponen + kapasitas_komponen * 352
+    dependensi := state + kapasitas_state * 32
+    resource := dependensi + kapasitas_dependensi * 24
+    _w1 := mem::tulis_u64(app, 0, 20260721)
+    _w2 := mem::tulis_u64(app, 8, 0)
+    _w3 := mem::tulis_u64(app, 16, 0)
+    _w4 := mem::tulis_u64(app, 24, 0)
+    _w5 := mem::tulis_u64(app, 32, kapasitas_komponen)
+    _w6 := mem::tulis_u64(app, 40, 0)
+    _w7 := mem::tulis_u64(app, 48, kapasitas_state)
+    _w8 := mem::tulis_u64(app, 56, 0)
+    _w9 := mem::tulis_u64(app, 64, kapasitas_dependensi)
+    _w10 := mem::tulis_u64(app, 72, 0)
+    _w11 := mem::tulis_u64(app, 80, kapasitas_resource)
+    _w12 := mem::tulis_u64(app, 88, 0)
+    _w13 := mem::tulis_u64(app, 96, komponen)
+    _w14 := mem::tulis_u64(app, 104, state)
+    _w15 := mem::tulis_u64(app, 112, dependensi)
+    _w16 := mem::tulis_u64(app, 120, resource)
+    _w17 := mem::tulis_u64(app, 128, lebar)
+    _w18 := mem::tulis_u64(app, 136, tinggi)
+    _w19 := mem::tulis_u64(app, 144, 0)
+    _w20 := mem::tulis_u64(app, 152, 0)
+    _w21 := mem::tulis_u64(app, 160, ukuran)
+    _w22 := mem::tulis_u64(app, 168, 0)
+    event_pool := resource + kapasitas_resource * 32
+    _w23a := mem::tulis_u64(app, 176, event_pool)
+    _w23b := mem::tulis_u64(app, 184, kapasitas_dependensi)
+    _w23c := mem::tulis_u64(event_pool, 0, 0)
+    _w23d := mem::tulis_u64(event_pool, 8, 1)
+    _w23e := mem::tulis_u64(event_pool, 16, 1)
+    _w23f := mem::tulis_u64(event_pool, 24, 0)
+    _w23g := mem::tulis_u64(event_pool, 32, 0)
+    _w23h := mem::tulis_u64(event_pool, 40, 0)
+    _w23i := mem::tulis_u64(event_pool, 48, 0)
+    _w23j := mem::tulis_u64(event_pool, 56, 0)
+    _w23k := mem::tulis_u64(event_pool, 64, 0)
+    _w23l := mem::tulis_u64(event_pool, 72, 0)
+    _w23m := mem::tulis_u64(event_pool, 80, 0)
+    _w23n := mem::tulis_u64(event_pool, 88, 0)
+    _w23o := mem::tulis_u64(event_pool, 96, 0)
+    _w23p := mem::tulis_u64(event_pool, 104, 0)
+    pointer_slots := event_pool + 112 + kapasitas_dependensi * 72
+    slot := 0
+    selama (slot < 16) {
+        slot_ptr := pointer_slots + slot * 24
+        _w23q := mem::tulis_u64(slot_ptr, 0, 0)
+        _w23r := mem::tulis_u64(slot_ptr, 8, 0)
+        _w23s := mem::tulis_u64(slot_ptr, 16, 0)
+        slot = slot + 1
+    }
+    canvas := kg_buat(lebar, tinggi)
+    kalau (canvas == 0 or canvas < 0) {
+        _free0 := mem::bebas(app, ukuran)
+        balik 0
+    }
+    _w24 := mem::tulis_u64(app, 88, canvas)
+    _w25 := mem::tulis_u64(resource, 0, canvas)
+    _w26 := mem::tulis_u64(resource, 8, 32)
+    _w27 := mem::tulis_u64(resource, 16, 2)
+    _w28 := mem::tulis_u64(resource, 24, 1)
+    _w29a := mem::tulis_u64(app, 72, 1)
+    _native_pool_initial := mem::tulis_u64(app, 188, 0)
+    balik app
+}
+
+f vdk_app_status(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(app, 8)
+}
+
+f vdk_app_galat_terakhir(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(app, 16)
+}
+
+f vdk_app_bersihkan_galat(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    _w29 := mem::tulis_u64(app, 16, 0)
+    balik 1
+}
+
+f vdk_app_canvas(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(app, 88)
+}
+
+f _vdk_app_transisi(app: angka, berikut: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    saat_ini := mem::baca_u64(app, 8)
+    boleh := sh_boleh_transisi(saat_ini, berikut)
+    kalau (boleh == 0) {
+        _g0 := _vdk_app_galat(app, 2)
+        balik 0
+    }
+    _w30 := mem::tulis_u64(app, 8, berikut)
+    kalau (berikut == 1) {
+        _c0 := _vdk_component_aktifkan_semua(app)
+    }
+    kalau (berikut == 2 atau berikut == 3) {
+        _c1 := _vdk_component_jedakan_semua(app)
+    }
+    _g1 := _vdk_app_galat(app, 0)
+    balik 1
+}
+
+f vdk_app_mulai(app: angka) hasil angka {
+    balik _vdk_app_transisi(app, 1)
+}
+
+f vdk_app_jeda(app: angka) hasil angka {
+    balik _vdk_app_transisi(app, 2)
+}
+
+f vdk_app_lanjutkan(app: angka) hasil angka {
+    balik _vdk_app_transisi(app, 1)
+}
+
+f vdk_app_hentikan(app: angka) hasil angka {
+    balik _vdk_app_transisi(app, 3)
+}
+
+f _vdk_resource_tumpang_tindih(a: angka, panjang_a: angka, b: angka, panjang_b: angka) hasil angka {
+    akhir_a := a + panjang_a
+    akhir_b := b + panjang_b
+    kalau (a < akhir_b) {
+        kalau (b < akhir_a) {
+            balik 1
+        }
+    }
+    balik 0
+}
+
+f vdk_app_resource_miliki(app: angka, ptr: angka, ukuran: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    kalau (ptr <= 0 atau ukuran <= 0 atau ukuran > 134217728) {
+        _g2 := _vdk_app_galat(app, 3)
+        balik 0
+    }
+    akhir_resource := ptr + ukuran
+    kalau (akhir_resource <= ptr) {
+        _g2a := _vdk_app_galat(app, 3)
+        balik 0
+    }
+    canvas := mem::baca_u64(app, 88)
+    ukuran_app := mem::baca_u64(app, 160)
+    akhir_app := app + ukuran_app
+    if_app := _vdk_resource_tumpang_tindih(ptr, ukuran, app, ukuran_app)
+    if_canvas_header := _vdk_resource_tumpang_tindih(ptr, ukuran, canvas, 32)
+    pixels := mem::baca_u64(canvas, 16)
+    ukuran_pixels := mem::baca_u64(canvas, 24)
+    if_canvas_pixels := _vdk_resource_tumpang_tindih(ptr, ukuran, pixels, ukuran_pixels)
+    kalau (akhir_app <= app atau if_app == 1 atau if_canvas_header == 1 atau if_canvas_pixels == 1) {
+        _g3 := _vdk_app_galat(app, 3)
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 72)
+    kapasitas := mem::baca_u64(app, 80)
+    daftar := mem::baca_u64(app, 120)
+    i := 0
+    selama (i < jumlah) {
+        entri := daftar + i * 32
+        aktif := mem::baca_u64(entri, 24)
+        p_lama := mem::baca_u64(entri, 0)
+        ukuran_lama := mem::baca_u64(entri, 8)
+        tipe_lama := mem::baca_u64(entri, 16)
+        bentrok := 0
+        kalau (aktif == 1 dan tipe_lama == 1) {
+            bentrok = _vdk_resource_tumpang_tindih(ptr, ukuran, p_lama, ukuran_lama)
+        }
+        kalau (bentrok == 1) {
+            _g4 := _vdk_app_galat(app, 3)
+            balik 0
+        }
+        i = i + 1
+    }
+    kalau (jumlah >= kapasitas) {
+        _g5 := _vdk_app_galat(app, 3)
+        balik 0
+    }
+    entri_baru := daftar + jumlah * 32
+    _w31 := mem::tulis_u64(entri_baru, 0, ptr)
+    _w32 := mem::tulis_u64(entri_baru, 8, ukuran)
+    _w33 := mem::tulis_u64(entri_baru, 16, 1)
+    _w34 := mem::tulis_u64(entri_baru, 24, 1)
+    _w35 := mem::tulis_u64(app, 72, jumlah + 1)
+    _g6 := _vdk_app_galat(app, 0)
+    balik 1
+}
+
+f vdk_app_resource_lepas(app: angka, ptr: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 atau ptr == 0) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 72)
+    daftar := mem::baca_u64(app, 120)
+    i := 0
+    selama (i < jumlah) {
+        entri := daftar + i * 32
+        aktif := mem::baca_u64(entri, 24)
+        p := mem::baca_u64(entri, 0)
+        tipe := mem::baca_u64(entri, 16)
+        ukuran := mem::baca_u64(entri, 8)
+        kalau (aktif == 1 dan p == ptr) {
+            hasil := 0
+            kalau (tipe == 1) {
+                hasil = mem::bebas(p, ukuran)
+            } kalau tidak {
+                _g7 := _vdk_app_galat(app, 4)
+                balik 0
+            }
+            kalau (hasil != 0) {
+                _g8 := _vdk_app_galat(app, 4)
+                balik 0
+            }
+            _w36 := mem::tulis_u64(entri, 24, 0)
+            _g9 := _vdk_app_galat(app, 0)
+            balik 1
+        }
+        i = i + 1
+    }
+    _g10 := _vdk_app_galat(app, 3)
+    balik 0
+}
+
+f vdk_app_tutup(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+
+    _c2 := _vdk_component_tutup_semua(app)
+    _w37 := mem::tulis_u64(app, 8, 4)
+    jumlah := mem::baca_u64(app, 72)
+    daftar := mem::baca_u64(app, 120)
+    gagal := 0
+    i := jumlah
+    selama (i > 0) {
+        i = i - 1
+        entri := daftar + i * 32
+        aktif := mem::baca_u64(entri, 24)
+        kalau (aktif == 1) {
+            p := mem::baca_u64(entri, 0)
+            ukuran := mem::baca_u64(entri, 8)
+            tipe := mem::baca_u64(entri, 16)
+            hasil := 0
+            kalau (tipe == 1) {
+                hasil = mem::bebas(p, ukuran)
+            } kalau tidak {
+                kalau (tipe == 2) {
+                    hasil = kg_tutup(p)
+                    kalau (hasil == 1) {
+                        hasil = 0
+                    }
+                } kalau tidak {
+                    gagal = 1
+                }
+            }
+            kalau (hasil != 0) {
+                gagal = 1
+            }
+            _w38 := mem::tulis_u64(entri, 24, 0)
+        }
+    }
+    ukuran_app := mem::baca_u64(app, 160)
+    _w39 := mem::tulis_u64(app, 0, 0)
+    hasil_app := mem::bebas(app, ukuran_app)
+    kalau (hasil_app != 0 or gagal != 0) {
+        balik 0
+    }
+    balik 1
+}
+
+f hk_dalam_titik(px: angka, py: angka, x: angka, y: angka, w: angka, h: angka) hasil angka {
+    kalau (w <= 0) {
+        balik 0
+    }
+    kalau (h <= 0) {
+        balik 0
+    }
+    x2 := x + w
+    y2 := y + h
+    kalau (px >= x) {
+        kalau (px < x2) {
+            kalau (py >= y) {
+                kalau (py < y2) {
+                    balik 1
+                }
+            }
+        }
+    }
+    balik 0
+}
+
+f hk_irisan(x1: angka, y1: angka, w1: angka, h1: angka, x2: angka, y2: angka, w2: angka, h2: angka) hasil angka {
+    kalau (w1 <= 0) {
+        balik 0
+    }
+    kalau (h1 <= 0) {
+        balik 0
+    }
+    kalau (w2 <= 0) {
+        balik 0
+    }
+    kalau (h2 <= 0) {
+        balik 0
+    }
+    r1 := x1 + w1
+    b1 := y1 + h1
+    r2 := x2 + w2
+    b2 := y2 + h2
+    kalau (r1 <= x2) {
+        balik 0
+    }
+    kalau (r2 <= x1) {
+        balik 0
+    }
+    kalau (b1 <= y2) {
+        balik 0
+    }
+    kalau (b2 <= y1) {
+        balik 0
+    }
+    balik 1
+}
+
+f hk_pusat_x(x: angka, w: angka) hasil angka {
+    set := w / 2
+    balik x + set
+}
+
+f hk_pusat_y(y: angka, h: angka) hasil angka {
+    set := h / 2
+    balik y + set
+}
+
+f hk_jepit_dalam(v: angka, lo: angka, hi: angka) hasil angka {
+    kalau (v < lo) {
+        balik lo
+    }
+    kalau (v > hi) {
+        balik hi
+    }
+    balik v
+}
+
+
+f _vdk_component_ptr(app: angka, id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or id < 1) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 24)
+    kalau (id > jumlah) {
+        balik 0
+    }
+    daftar := mem::baca_u64(app, 96)
+    balik daftar + (id - 1) * 352
+}
+
+f _vdk_component_di_bawah(app: angka, id: angka, leluhur: angka) hasil angka {
+    saat_ini := id
+    jumlah := mem::baca_u64(app, 24)
+    langkah := 0
+    selama (saat_ini != 0 dan langkah <= jumlah) {
+        kalau (saat_ini == leluhur) {
+            balik 1
+        }
+
+        node := _vdk_component_ptr(app, saat_ini)
+        kalau (node == 0) {
+            balik 0
+        }
+        saat_ini = mem::baca_u64(node, 8)
+        langkah = langkah + 1
+    }
+    balik 0
+}
+
+f _vdk_component_aktifkan_semua(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 24)
+    i := 1
+    selama (i <= jumlah) {
+        node := _vdk_component_ptr(app, i)
+        status := mem::baca_u64(node, 40)
+        kalau (status != 3) {
+            _w0 := mem::tulis_u64(node, 40, 1)
+            _w1 := mem::tulis_u64(node, 104, 1)
+        }
+        i = i + 1
+    }
+    balik 1
+}
+
+f _vdk_component_jedakan_semua(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 24)
+    i := 1
+    selama (i <= jumlah) {
+        node := _vdk_component_ptr(app, i)
+        status := mem::baca_u64(node, 40)
+        kalau (status == 1) {
+            _w2 := mem::tulis_u64(node, 40, 2)
+        }
+        i = i + 1
+    }
+    balik 1
+}
+
+f _vdk_component_tutup_semua(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 24)
+    i := 1
+    selama (i <= jumlah) {
+        node := _vdk_component_ptr(app, i)
+        _w3 := mem::tulis_u64(node, 40, 3)
+        _w4 := mem::tulis_u64(node, 104, 0)
+        i = i + 1
+    }
+    balik 1
+}
+
+f _vdk_component_geometri_sah(app: angka, x: angka, y: angka, lebar: angka, tinggi: angka) hasil angka {
+    kalau (x < 0 atau y < 0 atau lebar < 16 atau tinggi < 16) {
+        balik 0
+    }
+    batas_x := mem::baca_u64(app, 128)
+    batas_y := mem::baca_u64(app, 136)
+    kalau (x >= batas_x atau y >= batas_y) {
+        balik 0
+    }
+    sisa_x := batas_x - x
+    sisa_y := batas_y - y
+    kalau (lebar > sisa_x atau tinggi > sisa_y) {
+        balik 0
+    }
+    balik 1
+}
+
+f vdk_component_buat(app: angka, parent_id: angka, jenis: angka, x: angka, y: angka, lebar: angka, tinggi: angka, tema: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    status_app := mem::baca_u64(app, 8)
+    kalau (status_app == 3 atau status_app == 4) {
+        _g0 := _vdk_app_galat(app, 2)
+        balik 0
+    }
+    kalau (jenis < 1 atau jenis > 8 or tema < 0 or tema > 1) {
+        _g1 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    geometri := _vdk_component_geometri_sah(app, x, y, lebar, tinggi)
+    kalau (geometri == 0) {
+        _g2 := _vdk_app_galat(app, 7)
+        balik 0
+    }
+
+    parent := 0
+    kalau (parent_id == 0) {
+        root_lama := mem::baca_u64(app, 168)
+        kalau (root_lama != 0) {
+            _g3 := _vdk_app_galat(app, 5)
+            balik 0
+        }
+    } kalau tidak {
+        parent = _vdk_component_ptr(app, parent_id)
+        kalau (parent == 0 or mem::baca_u64(parent, 40) == 3) {
+            _g4 := _vdk_app_galat(app, 5)
+            balik 0
+        }
+    }
+
+    jumlah := mem::baca_u64(app, 24)
+    kapasitas := mem::baca_u64(app, 32)
+    kalau (jumlah >= kapasitas) {
+        _g5 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    id := jumlah + 1
+    daftar := mem::baca_u64(app, 96)
+    node := daftar + (id - 1) * 352
+    status_node := 0
+    kalau (status_app == 1) {
+        status_node = 1
+    }
+    kalau (status_app == 2) {
+        status_node = 2
+    }
+    radius := lebar / 8
+    tinggi_radius := tinggi / 8
+    kalau (tinggi_radius < radius) {
+        radius = tinggi_radius
+    }
+    _w5 := mem::tulis_u64(node, 0, id)
+    _w6 := mem::tulis_u64(node, 8, parent_id)
+    _w7 := mem::tulis_u64(node, 16, 0)
+    _w8 := mem::tulis_u64(node, 24, 0)
+    _w9 := mem::tulis_u64(node, 32, jenis)
+    _w10 := mem::tulis_u64(node, 40, status_node)
+    _w11 := mem::tulis_u64(node, 48, x)
+    _w12 := mem::tulis_u64(node, 56, y)
+    _w13 := mem::tulis_u64(node, 64, lebar)
+    _w14 := mem::tulis_u64(node, 72, tinggi)
+    _w15 := mem::tulis_u64(node, 80, radius)
+    _w16 := mem::tulis_u64(node, 88, tema)
+    _w17 := mem::tulis_u64(node, 96, 0)
+    _w18 := mem::tulis_u64(node, 104, 1)
+    _w19 := mem::tulis_u64(node, 112, 0)
+    _w20 := mem::tulis_u64(node, 120, 0)
+    _w21 := mem::tulis_u64(node, 128, 3158064)
+    _w21a := mem::tulis_u64(node, 136, 1)
+    _w21b := mem::tulis_u64(node, 144, 1)
+    _w21c := mem::tulis_u64(node, 152, 1)
+
+    kalau (parent_id == 0) {
+        _w22 := mem::tulis_u64(app, 168, id)
+    } kalau tidak {
+        anak := mem::baca_u64(parent, 16)
+        kalau (anak == 0) {
+            _w23 := mem::tulis_u64(parent, 16, id)
+        } kalau tidak {
+            selesai := salah
+            selama (anak != 0 dan selesai == salah) {
+                anak_node := _vdk_component_ptr(app, anak)
+                selanjutnya := mem::baca_u64(anak_node, 24)
+                kalau (selanjutnya == 0) {
+                    _w24 := mem::tulis_u64(anak_node, 24, id)
+                    selesai = benar
+                } kalau tidak {
+                    anak = selanjutnya
+                }
+            }
+        }
+    }
+    _w25 := mem::tulis_u64(app, 24, id)
+    _g6 := _vdk_app_galat(app, 0)
+    balik id
+}
+
+f vdk_component_jumlah(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(app, 24)
+}
+
+f vdk_component_parent(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) == 3) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(node, 8)
+}
+
+f vdk_component_anak_pertama(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) == 3) {
+        balik 0 - 1
+    }
+    anak := mem::baca_u64(node, 16)
+    jumlah := mem::baca_u64(app, 24)
+    langkah := 0
+    selama (anak != 0 dan langkah <= jumlah) {
+        anak_node := _vdk_component_ptr(app, anak)
+        kalau (anak_node == 0) {
+            balik 0 - 1
+        }
+        kalau (mem::baca_u64(anak_node, 40) != 3) {
+            balik anak
+        }
+        anak = mem::baca_u64(anak_node, 24)
+        langkah = langkah + 1
+    }
+    balik 0
+}
+
+f vdk_component_saudara_berikut(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) == 3) {
+        balik 0 - 1
+    }
+    saudara := mem::baca_u64(node, 24)
+    jumlah := mem::baca_u64(app, 24)
+    langkah := 0
+    selama (saudara != 0 dan langkah <= jumlah) {
+        saudara_node := _vdk_component_ptr(app, saudara)
+        kalau (saudara_node == 0) {
+            balik 0 - 1
+        }
+        kalau (mem::baca_u64(saudara_node, 40) != 3) {
+            balik saudara
+        }
+        saudara = mem::baca_u64(saudara_node, 24)
+        langkah = langkah + 1
+    }
+    balik 0
+}
+
+f vdk_component_status(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(node, 40)
+}
+
+f vdk_component_kotor(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(node, 104)
+}
+
+f vdk_component_x(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(node, 48)
+}
+
+f vdk_component_y(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(node, 56)
+}
+
+f vdk_component_lebar(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(node, 64)
+}
+
+f vdk_component_tinggi(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(node, 72)
+}
+
+f vdk_component_selesaikan(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) == 3) {
+        balik 0
+    }
+    _w37 := mem::tulis_u64(node, 104, 0)
+    balik 1
+}
+
+f vdk_component_batas(app: angka, id: angka, x: angka, y: angka, lebar: angka, tinggi: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) == 3) {
+        _g7 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    geometri := _vdk_component_geometri_sah(app, x, y, lebar, tinggi)
+    kalau (geometri == 0) {
+        _g8 := _vdk_app_galat(app, 7)
+        balik 0
+    }
+    _w26 := mem::tulis_u64(node, 48, x)
+    _w27 := mem::tulis_u64(node, 56, y)
+    _w28 := mem::tulis_u64(node, 64, lebar)
+    _w29 := mem::tulis_u64(node, 72, tinggi)
+    _w30 := mem::tulis_u64(node, 104, 1)
+    _g9 := _vdk_app_galat(app, 0)
+    balik 1
+}
+
+f vdk_component_hapus(app: angka, id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) == 3) {
+        _g10 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    parent_id := mem::baca_u64(node, 8)
+    kalau (parent_id == 0) {
+        _w31 := mem::tulis_u64(app, 168, 0)
+    } kalau tidak {
+        parent := _vdk_component_ptr(app, parent_id)
+        anak := mem::baca_u64(parent, 16)
+        sebelumnya := 0
+        selesai := salah
+        jumlah := mem::baca_u64(app, 24)
+        langkah := 0
+        selama (anak != 0 dan selesai == salah dan langkah <= jumlah) {
+            anak_node := _vdk_component_ptr(app, anak)
+            selanjutnya := mem::baca_u64(anak_node, 24)
+            kalau (anak == id) {
+                kalau (sebelumnya == 0) {
+                    _w32 := mem::tulis_u64(parent, 16, selanjutnya)
+                } kalau tidak {
+                    sebelumnya_node := _vdk_component_ptr(app, sebelumnya)
+                    _w33 := mem::tulis_u64(sebelumnya_node, 24, selanjutnya)
+                }
+                selesai = benar
+            } kalau tidak {
+                sebelumnya = anak
+                anak = selanjutnya
+            }
+            langkah = langkah + 1
+        }
+    }
+
+    jumlah_total := mem::baca_u64(app, 24)
+    i := 1
+    selama (i <= jumlah_total) {
+        kandidat := _vdk_component_ptr(app, i)
+        status := mem::baca_u64(kandidat, 40)
+        kalau (status != 3 and _vdk_component_di_bawah(app, i, id) == 1) {
+            _ev0 := _vdk_event_hapus_komponen(app, i)
+            _s0 := _vdk_state_lepas_komponen(app, i)
+            _w34 := mem::tulis_u64(kandidat, 40, 3)
+            _w35 := mem::tulis_u64(kandidat, 104, 0)
+        }
+        i = i + 1
+    }
+    kalau (parent_id != 0) {
+        parent_node := _vdk_component_ptr(app, parent_id)
+        kalau (mem::baca_u64(parent_node, 40) == 1) {
+            _w36 := mem::tulis_u64(parent_node, 104, 1)
+        }
+    }
+    _g11 := _vdk_app_galat(app, 0)
+    balik 1
+}
+
+f vdk_component_menerima_masukan(app: angka, id: angka, menerima: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or (menerima != 0 and menerima != 1)) {
+        balik 0
+    }
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) == 3) {
+        _g12 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    _w38 := mem::tulis_u64(node, 136, menerima)
+    kalau (mem::baca_u64(node, 40) == 1) {
+        _w39 := mem::tulis_u64(node, 104, 1)
+    }
+    balik 1
+}
+
+f vdk_component_terlihat(app: angka, id: angka, terlihat: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or (terlihat != 0 and terlihat != 1)) {
+        balik 0
+    }
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) == 3) {
+        _g13 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    _w40 := mem::tulis_u64(node, 144, terlihat)
+    kalau (mem::baca_u64(node, 40) == 1) {
+        _w41 := mem::tulis_u64(node, 104, 1)
+    }
+    balik 1
+}
+
+f _vdk_component_terlihat_aktif(app: angka, id: angka) hasil angka {
+    saat_ini := id
+    jumlah := mem::baca_u64(app, 24)
+    langkah := 0
+    selama (saat_ini != 0 and langkah <= jumlah) {
+        node := _vdk_component_ptr(app, saat_ini)
+        kalau (node == 0 or mem::baca_u64(node, 40) != 1 or mem::baca_u64(node, 144) != 1 or mem::baca_u64(node, 152) != 1) {
+            balik 0
+        }
+        saat_ini = mem::baca_u64(node, 8)
+        langkah = langkah + 1
+    }
+    kalau (saat_ini != 0) {
+        balik 0
+    }
+    balik 1
+}
+
+f vdk_component_hit_test(app: angka, x: angka, y: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or mem::baca_u64(app, 8) != 1) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 24)
+    id := jumlah
+    selama (id > 0) {
+        node := _vdk_component_ptr(app, id)
+        menerima := mem::baca_u64(node, 136) == 1
+        enabled := mem::baca_u64(node, 152) == 1
+        terlihat := _vdk_component_terlihat_aktif(app, id) == 1
+        kalau (enabled and menerima and terlihat) {
+            masuk := hk_dalam_titik(x, y, mem::baca_u64(node, 48), mem::baca_u64(node, 56), mem::baca_u64(node, 64), mem::baca_u64(node, 72))
+            kalau (masuk == 1) {
+                balik id
+            }
+        }
+        id = id - 1
+    }
+    balik 0
+}
+
+
+f _vdk_state_ptr(app: angka, id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 atau id < 1) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 40)
+    kalau (id > jumlah) {
+        balik 0
+    }
+    daftar := mem::baca_u64(app, 104)
+    balik daftar + (id - 1) * 32
+}
+
+f vdk_state_buat(app: angka, nilai: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    status_app := mem::baca_u64(app, 8)
+    kalau (status_app == 3 atau status_app == 4) {
+        _g0 := _vdk_app_galat(app, 2)
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 40)
+    kapasitas := mem::baca_u64(app, 48)
+    kalau (jumlah >= kapasitas) {
+        _g1 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    id := jumlah + 1
+    daftar := mem::baca_u64(app, 104)
+    item := daftar + (id - 1) * 32
+    _w0 := mem::tulis_u64(item, 0, id)
+    _w1 := mem::tulis_u64(item, 8, nilai)
+    _w2 := mem::tulis_u64(item, 16, 0)
+    _w3 := mem::tulis_u64(item, 24, 1)
+    _w4 := mem::tulis_u64(app, 40, id)
+    _g2 := _vdk_app_galat(app, 0)
+    balik id
+}
+
+f vdk_state_baca(app: angka, id: angka) hasil angka {
+    item := _vdk_state_ptr(app, id)
+    kalau (item == 0) {
+        _g3 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    balik mem::baca_u64(item, 8)
+}
+
+f vdk_state_versi(app: angka, id: angka) hasil angka {
+    item := _vdk_state_ptr(app, id)
+    kalau (item == 0) {
+        _g4 := _vdk_app_galat(app, 6)
+        balik 0 - 1
+    }
+    balik mem::baca_u64(item, 16)
+}
+
+f vdk_state_jumlah_ikat(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0 - 1
+    }
+    jumlah := mem::baca_u64(app, 56)
+    daftar := mem::baca_u64(app, 112)
+    aktif := 0
+    i := 0
+    selama (i < jumlah) {
+        item := daftar + i * 24
+        kalau (mem::baca_u64(item, 16) == 1) {
+            aktif = aktif + 1
+        }
+        i = i + 1
+    }
+    balik aktif
+}
+
+f vdk_state_ikat(app: angka, state_id: angka, component_id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    state := _vdk_state_ptr(app, state_id)
+    component := _vdk_component_ptr(app, component_id)
+    kalau (state == 0 or component == 0 or mem::baca_u64(component, 40) == 3) {
+        _g5 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 56)
+    daftar := mem::baca_u64(app, 112)
+    i := 0
+    selama (i < jumlah) {
+        item := daftar + i * 24
+        sama_state := mem::baca_u64(item, 0) == state_id
+        sama_component := mem::baca_u64(item, 8) == component_id
+        kalau (mem::baca_u64(item, 16) == 1 and sama_state and sama_component) {
+            _g6 := _vdk_app_galat(app, 0)
+            balik 1
+        }
+        i = i + 1
+    }
+    kapasitas := mem::baca_u64(app, 64)
+    kalau (jumlah >= kapasitas) {
+        _g7 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    item_baru := daftar + jumlah * 24
+    _w5 := mem::tulis_u64(item_baru, 0, state_id)
+    _w6 := mem::tulis_u64(item_baru, 8, component_id)
+    _w7 := mem::tulis_u64(item_baru, 16, 1)
+    _w8 := mem::tulis_u64(app, 56, jumlah + 1)
+    state_visual := mem::baca_u64(component, 96)
+    kalau (state_visual == 0) {
+        _w9 := mem::tulis_u64(component, 96, state_id)
+    }
+    _g8 := _vdk_app_galat(app, 0)
+    balik 1
+}
+
+f vdk_state_set(app: angka, id: angka, nilai_baru: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    status_app := mem::baca_u64(app, 8)
+    kalau (status_app == 3 or status_app == 4) {
+        _g9 := _vdk_app_galat(app, 2)
+        balik 0
+    }
+    state := _vdk_state_ptr(app, id)
+    kalau (state == 0 or mem::baca_u64(state, 24) != 1) {
+        _g10 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    nilai_lama := mem::baca_u64(state, 8)
+    kalau (nilai_lama == nilai_baru) {
+        _g11 := _vdk_app_galat(app, 0)
+        balik 0
+    }
+    versi := mem::baca_u64(state, 16) + 1
+    _w10 := mem::tulis_u64(state, 8, nilai_baru)
+    _w11 := mem::tulis_u64(state, 16, versi)
+
+    jumlah := mem::baca_u64(app, 56)
+    daftar := mem::baca_u64(app, 112)
+    i := 0
+    selama (i < jumlah) {
+        item := daftar + i * 24
+        cocok := mem::baca_u64(item, 0) == id
+        aktif := mem::baca_u64(item, 16) == 1
+        kalau (cocok and aktif) {
+            component_id := mem::baca_u64(item, 8)
+            component := _vdk_component_ptr(app, component_id)
+            kalau (component != 0 and mem::baca_u64(component, 40) != 3) {
+                _u0 := vdk_update_tandai(app, component_id)
+            }
+        }
+        i = i + 1
+    }
+    _g12 := _vdk_app_galat(app, 0)
+    balik 1
+}
+
+f _vdk_state_lepas_komponen(app: angka, component_id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 56)
+    daftar := mem::baca_u64(app, 112)
+    i := 0
+    selama (i < jumlah) {
+        item := daftar + i * 24
+        sama := mem::baca_u64(item, 8) == component_id
+        kalau (sama and mem::baca_u64(item, 16) == 1) {
+            _w13 := mem::tulis_u64(item, 16, 0)
+        }
+        i = i + 1
+    }
+    component := _vdk_component_ptr(app, component_id)
+    kalau (component != 0) {
+        _w14 := mem::tulis_u64(component, 96, 0)
+    }
+    balik 1
+}
+
+
+f vdk_update_dirty_count(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0 - 1
+    }
+    jumlah := mem::baca_u64(app, 24)
+    kotor := 0
+    i := 1
+    selama (i <= jumlah) {
+        node := _vdk_component_ptr(app, i)
+        hidup := mem::baca_u64(node, 40) != 3
+        ditandai := mem::baca_u64(node, 104) == 1
+        kalau (hidup and ditandai) {
+            kotor = kotor + 1
+        }
+        i = i + 1
+    }
+    balik kotor
+}
+
+f vdk_update_ambil(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or mem::baca_u64(app, 8) != 1) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(app, 24)
+    i := 1
+    selama (i <= jumlah) {
+        node := _vdk_component_ptr(app, i)
+        aktif := mem::baca_u64(node, 40) == 1
+        kotor := mem::baca_u64(node, 104) == 1
+        kalau (aktif and kotor) {
+            balik i
+        }
+        i = i + 1
+    }
+    balik 0
+}
+
+f vdk_update_tandai(app: angka, id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) == 3) {
+        _g0 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    _w0 := mem::tulis_u64(node, 104, 1)
+    balik 1
+}
+
+f vdk_update_selesaikan(app: angka, id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) != 1 or mem::baca_u64(node, 104) != 1) {
+        _g1 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    _w1 := mem::tulis_u64(node, 104, 0)
+    _g2 := _vdk_app_galat(app, 0)
+    balik 1
+}
+
+f vdk_app_jumlah_frame(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(app, 144)
+}
+
+
+f vdk_app_render(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0 - 1
+    }
+    kalau (mem::baca_u64(app, 8) != 1) {
+        _g0 := _vdk_app_galat(app, 2)
+        balik 0
+    }
+    jumlah_kotor := vdk_update_dirty_count(app)
+    kalau (jumlah_kotor <= 0) {
+        _g1 := _vdk_app_galat(app, 0)
+        balik 0
+    }
+
+    canvas := mem::baca_u64(app, 88)
+    hasil_latar := kg_gradien_v(canvas, 24, 28, 36, 44, 50, 62)
+    kalau (hasil_latar != 1) {
+        _g2 := _vdk_app_galat(app, 8)
+        balik 0
+    }
+
+    jumlah := mem::baca_u64(app, 24)
+    i := 1
+    selama (i <= jumlah) {
+        node := _vdk_component_ptr(app, i)
+        status := mem::baca_u64(node, 40)
+        kalau (status == 1 and _vdk_component_terlihat_aktif(app, i) == 1) {
+            x := mem::baca_u64(node, 48)
+            y := mem::baca_u64(node, 56)
+            lebar := mem::baca_u64(node, 64)
+            tinggi := mem::baca_u64(node, 72)
+            radius := mem::baca_u64(node, 80)
+            tema := mem::baca_u64(node, 88)
+            jenis := mem::baca_u64(node, 32)
+            warna_latar := 3158064
+            kalau (tema == 1) {
+                warna_latar = 2105376
+            }
+            warna_latar = warna_latar + jenis * 131586
+            kalau (warna_latar > 16777215) {
+                warna_latar = 16777215
+            }
+            gambar_panel := kg_kotak_bulat(canvas, x, y, lebar, tinggi, radius, warna_latar, 255)
+            kalau (gambar_panel != 1) {
+                _g3 := _vdk_app_galat(app, 8)
+                balik 0
+            }
+            state_id := mem::baca_u64(node, 96)
+            kalau (state_id > 0) {
+                state := _vdk_state_ptr(app, state_id)
+                kalau (state != 0 and mem::baca_u64(state, 24) == 1) {
+                    warna_state := mem::baca_u64(state, 8)
+                    kalau (warna_state < 0) {
+                        warna_state = 0
+                    }
+                    kalau (warna_state > 16777215) {
+                        warna_state = 16777215
+                    }
+                    lebar_tanda := lebar - 8
+                    tinggi_tanda := tinggi - 8
+                    kalau (lebar_tanda > 12) {
+                        lebar_tanda = 12
+                    }
+                    kalau (tinggi_tanda > 12) {
+                        tinggi_tanda = 12
+                    }
+                    gambar_state := kg_kotak_bulat(canvas, x + 4, y + 4, lebar_tanda, tinggi_tanda, 2, warna_state, 255)
+                    kalau (gambar_state != 1) {
+                        _g4 := _vdk_app_galat(app, 8)
+                        balik 0
+                    }
+                }
+            }
+        }
+        i = i + 1
+    }
+
+    i = 1
+    selama (i <= jumlah) {
+        node_selesai := _vdk_component_ptr(app, i)
+        kotor := mem::baca_u64(node_selesai, 104) == 1
+        kalau (mem::baca_u64(node_selesai, 40) == 1 and kotor) {
+            render_lama := mem::baca_u64(node_selesai, 112)
+            _w0 := mem::tulis_u64(node_selesai, 112, render_lama + 1)
+            _w1 := mem::tulis_u64(node_selesai, 104, 0)
+        }
+        i = i + 1
+    }
+    frame_lama := mem::baca_u64(app, 144)
+    _w2 := mem::tulis_u64(app, 144, frame_lama + 1)
+    _w3 := mem::tulis_u64(app, 152, jumlah_kotor)
+    _g5 := _vdk_app_galat(app, 0)
+    balik 1
+}
+
+f vdk_component_jumlah_gambar(app: angka, id: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(node, 112)
+}
+
+f vdk_app_pixel_buffer(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    canvas := mem::baca_u64(app, 88)
+    balik mem::baca_u64(canvas, 16)
+}
+
+
+f _vdk_event_pool(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(app, 176)
+}
+
+f _vdk_event_listener_ptr(app: angka, indeks: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kapasitas := mem::baca_u64(app, 184)
+    kalau (pool == 0 or indeks < 1 or indeks > kapasitas) {
+        balik 0
+    }
+    balik pool + 112 + (indeks - 1) * 72
+}
+
+f _vdk_event_entri_salinkan(app: angka, dari: angka, ke: angka) hasil angka {
+    src := _vdk_event_listener_ptr(app, dari)
+    dst := _vdk_event_listener_ptr(app, ke)
+    i := 0
+    selama (i < 9) {
+        nilai := mem::baca_u64(src, i * 8)
+        _w0 := mem::tulis_u64(dst, i * 8, nilai)
+        i = i + 1
+    }
+    balik 1
+}
+
+f _vdk_event_entri_kosongkan(app: angka, indeks: angka) hasil angka {
+    entri := _vdk_event_listener_ptr(app, indeks)
+    i := 0
+    selama (i < 9) {
+        _w0 := mem::tulis_u64(entri, i * 8, 0)
+        i = i + 1
+    }
+    balik 1
+}
+
+f _vdk_event_jenis_sah(jenis: angka) hasil angka {
+    kalau (jenis < 1) {
+        balik 0
+    }
+    kalau (jenis > 15) {
+        balik 0
+    }
+    balik 1
+}
+
+f _vdk_event_state_sah(app: angka, state_id: angka) hasil angka {
+    state := _vdk_state_ptr(app, state_id)
+    kalau (state == 0) {
+        balik 0
+    }
+    kalau (mem::baca_u64(state, 24) != 1) {
+        balik 0
+    }
+    balik 1
+}
+
+f _vdk_event_daftar(app: angka, component_id: angka, jenis: angka, aksi: angka, argumen0: angka, argumen1: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    kalau (_vdk_event_jenis_sah(jenis) == 0) {
+        balik 0
+    }
+    status_app := mem::baca_u64(app, 8)
+    node := _vdk_component_ptr(app, component_id)
+    kalau (status_app != 0) {
+        kalau (status_app != 1) {
+            kalau (status_app != 2) {
+                _g0 := _vdk_app_galat(app, 5)
+                balik 0
+            }
+        }
+    }
+    kalau (node == 0) {
+        _g0a := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    kalau (mem::baca_u64(node, 40) == 3) {
+        _g0 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    kalau (aksi < 1 or aksi > 6) {
+        _g1 := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    pool := _vdk_event_pool(app)
+    kapasitas := mem::baca_u64(app, 184)
+    jumlah_aktif := mem::baca_u64(pool, 0)
+    kalau (jumlah_aktif >= kapasitas) {
+        _g3 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    tersedia := jumlah_aktif + 1
+    entri_baru := _vdk_event_listener_ptr(app, tersedia)
+    listener_id := mem::baca_u64(pool, 8)
+    _w0 := mem::tulis_u64(entri_baru, 0, listener_id)
+    _w1 := mem::tulis_u64(entri_baru, 8, component_id)
+    _w2 := mem::tulis_u64(entri_baru, 16, jenis)
+    _w3 := mem::tulis_u64(entri_baru, 24, aksi)
+    _w4 := mem::tulis_u64(entri_baru, 32, argumen0)
+    _w5 := mem::tulis_u64(entri_baru, 40, argumen1)
+    _w6 := mem::tulis_u64(entri_baru, 48, 0)
+    _w7 := mem::tulis_u64(entri_baru, 56, 1)
+    _w8 := mem::tulis_u64(entri_baru, 64, 0)
+    _w9 := mem::tulis_u64(pool, 0, jumlah_aktif + 1)
+    _w10 := mem::tulis_u64(pool, 8, listener_id + 1)
+    _g5 := _vdk_app_galat(app, 0)
+    balik listener_id
+}
+
+f vdk_event_on_state_set(app: angka, component_id: angka, jenis: angka, state_id: angka, nilai: angka) hasil angka {
+    kalau (_vdk_event_state_sah(app, state_id) == 0) {
+        _g12 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    balik _vdk_event_daftar(app, component_id, jenis, 1, state_id, nilai)
+}
+
+f vdk_event_on_state_add(app: angka, component_id: angka, jenis: angka, state_id: angka, delta: angka) hasil angka {
+    kalau (_vdk_event_state_sah(app, state_id) == 0) {
+        _g13 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    balik _vdk_event_daftar(app, component_id, jenis, 2, state_id, delta)
+}
+
+f vdk_event_on_cancel(app: angka, component_id: angka, jenis: angka) hasil angka {
+    balik _vdk_event_daftar(app, component_id, jenis, 3, 0, 0)
+}
+
+f vdk_event_on_stop_propagation(app: angka, component_id: angka, jenis: angka) hasil angka {
+    balik _vdk_event_daftar(app, component_id, jenis, 4, 0, 0)
+}
+
+f vdk_event_on_prevent_default(app: angka, component_id: angka, jenis: angka) hasil angka {
+    balik _vdk_event_daftar(app, component_id, jenis, 5, 0, 0)
+}
+
+f vdk_event_on_callback(app: angka, component_id: angka, jenis: angka, callback_id: angka, argumen0: angka, argumen1: angka) hasil angka {
+    kalau (callback_id < 1 or callback_id > 5) {
+        _g14 := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    listener_id := _vdk_event_daftar(app, component_id, jenis, 6, callback_id, argumen0)
+    kalau (listener_id <= 0) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(_vdk_event_pool(app), 0)
+    i := 1
+    selama (i <= jumlah) {
+        entri := _vdk_event_listener_ptr(app, i)
+        kalau (mem::baca_u64(entri, 0) == listener_id) {
+            _w_callback_arg := mem::tulis_u64(entri, 48, argumen1)
+            balik listener_id
+        }
+        i = i + 1
+    }
+    balik 0
+}
+
+f vdk_event_on_callback_state_set(app: angka, component_id: angka, jenis: angka, state_id: angka, nilai: angka) hasil angka {
+    kalau (_vdk_event_state_sah(app, state_id) == 0) {
+        _g15 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    balik vdk_event_on_callback(app, component_id, jenis, 1, state_id, nilai)
+}
+
+f vdk_event_on_callback_state_add(app: angka, component_id: angka, jenis: angka, state_id: angka, delta: angka) hasil angka {
+    kalau (_vdk_event_state_sah(app, state_id) == 0) {
+        _g16 := _vdk_app_galat(app, 6)
+        balik 0
+    }
+    balik vdk_event_on_callback(app, component_id, jenis, 2, state_id, delta)
+}
+
+f vdk_event_off(app: angka, listener_id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or listener_id < 1) {
+        balik 0
+    }
+    pool := _vdk_event_pool(app)
+    jumlah := mem::baca_u64(pool, 0)
+    i := 1
+    selama (i <= jumlah) {
+        entri := _vdk_event_listener_ptr(app, i)
+        aktif := mem::baca_u64(entri, 56) == 1
+        sama := mem::baca_u64(entri, 0) == listener_id
+        kalau (aktif and sama) {
+            geser := i
+            selama (geser < jumlah) {
+                _mv2 := _vdk_event_entri_salinkan(app, geser + 1, geser)
+                geser = geser + 1
+            }
+            _zero0 := _vdk_event_entri_kosongkan(app, jumlah)
+            _w11 := mem::tulis_u64(pool, 0, jumlah - 1)
+            _g6 := _vdk_app_galat(app, 0)
+            balik 1
+        }
+        i = i + 1
+    }
+    _g7 := _vdk_app_galat(app, 9)
+    balik 0
+}
+
+f _vdk_event_callback(app: angka, entri: angka) hasil angka {
+    aksi := mem::baca_u64(entri, 24)
+    pool := _vdk_event_pool(app)
+    kalau (aksi == 6) {
+        callback_id := mem::baca_u64(entri, 32)
+        callback_arg0 := mem::baca_u64(entri, 40)
+        callback_arg1 := mem::baca_u64(entri, 48)
+        kalau (callback_id == 1) {
+            ubah := vdk_state_set(app, callback_arg0, callback_arg1)
+            state := _vdk_state_ptr(app, callback_arg0)
+            kalau (ubah == 0 and (state == 0 or mem::baca_u64(state, 8) != callback_arg1)) {
+                _gc1 := _vdk_app_galat(app, 9)
+                balik 0
+            }
+            balik 1
+        }
+        kalau (callback_id == 2) {
+            state := _vdk_state_ptr(app, callback_arg0)
+            kalau (state == 0 or mem::baca_u64(state, 24) != 1) {
+                _gc2 := _vdk_app_galat(app, 9)
+                balik 0
+            }
+            nilai_baru := mem::baca_u64(state, 8) + callback_arg1
+            ubah := vdk_state_set(app, callback_arg0, nilai_baru)
+            kalau (ubah == 0 and mem::baca_u64(state, 8) != nilai_baru) {
+                _gc3 := _vdk_app_galat(app, 9)
+                balik 0
+            }
+            balik 1
+        }
+        kalau (callback_id == 3) {
+            _wgc3 := mem::tulis_u64(pool, 56, 1)
+            balik 1
+        }
+        kalau (callback_id == 4) {
+            _wgc4 := mem::tulis_u64(pool, 64, 1)
+            balik 1
+        }
+        kalau (callback_id == 5) {
+            _wgc5 := mem::tulis_u64(pool, 72, 1)
+            balik 1
+        }
+        _gc9 := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    kalau (aksi == 3) {
+        _w0a := mem::tulis_u64(pool, 56, 1)
+        balik 1
+    }
+    kalau (aksi == 4) {
+        _w0b := mem::tulis_u64(pool, 64, 1)
+        balik 1
+    }
+    kalau (aksi == 5) {
+        _w0c := mem::tulis_u64(pool, 72, 1)
+        balik 1
+    }
+    kalau (aksi != 1 and aksi != 2) {
+        _g8a := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    state_id := mem::baca_u64(entri, 32)
+    argumen := mem::baca_u64(entri, 40)
+    state := _vdk_state_ptr(app, state_id)
+    kalau (state == 0 or mem::baca_u64(state, 24) != 1) {
+        _g8b := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    nilai := argumen
+    kalau (aksi == 2) {
+        nilai = mem::baca_u64(state, 8) + argumen
+    }
+    ubah := vdk_state_set(app, state_id, nilai)
+    kalau (ubah == 0 and mem::baca_u64(state, 8) != nilai) {
+        _g9a := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    balik 1
+}
+
+f vdk_event_dispatch(app: angka, jenis: angka, target: angka, x: angka, y: angka, nilai: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or _vdk_event_jenis_sah(jenis) == 0) {
+        balik 0
+    }
+    kalau (mem::baca_u64(app, 8) != 1) {
+        _g10 := _vdk_app_galat(app, 2)
+        balik 0
+    }
+    node := _vdk_component_ptr(app, target)
+    kalau (node == 0 or _vdk_component_terlihat_aktif(app, target) != 1) {
+        _g11 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    pool := _vdk_event_pool(app)
+    kapasitas := mem::baca_u64(app, 184)
+    event_id := mem::baca_u64(pool, 16)
+    kalau (event_id <= 0) {
+        event_id = 1
+    }
+    _w13 := mem::tulis_u64(pool, 16, event_id + 1)
+    _w14 := mem::tulis_u64(pool, 24, event_id)
+    _w15 := mem::tulis_u64(pool, 32, jenis)
+    _w16 := mem::tulis_u64(pool, 40, target)
+    _w17 := mem::tulis_u64(pool, 48, 0)
+    _w18 := mem::tulis_u64(pool, 56, 0)
+    _w19 := mem::tulis_u64(pool, 64, 0)
+    _w20 := mem::tulis_u64(pool, 72, 0)
+    _w21 := mem::tulis_u64(pool, 80, x)
+    _w22 := mem::tulis_u64(pool, 88, y)
+    _w23 := mem::tulis_u64(pool, 96, nilai)
+    _g10a := _vdk_app_galat(app, 0)
+    jumlah_dipanggil := 0
+    callback_gagal := 0
+    current := target
+    langkah := 0
+    selama (current != 0) {
+        kalau (langkah > mem::baca_u64(app, 24)) {
+            current = 0
+        } kalau tidak {
+            _w24 := mem::tulis_u64(pool, 48, current)
+            jumlah_listener := mem::baca_u64(pool, 0)
+            i := 1
+            selama (i <= jumlah_listener) {
+                entri := _vdk_event_listener_ptr(app, i)
+                aktif := mem::baca_u64(entri, 56) == 1
+                cocok_target := mem::baca_u64(entri, 8) == current
+                cocok_jenis := mem::baca_u64(entri, 16) == jenis
+                kalau (aktif and cocok_target and cocok_jenis) {
+                    _w25 := mem::tulis_u64(entri, 64, event_id)
+                    _cb0 := _vdk_event_callback(app, entri)
+                    kalau (vdk_app_galat_terakhir(app) == 9) {
+                        callback_gagal = 1
+                        _w25a := mem::tulis_u64(pool, 64, 1)
+                        i = jumlah_listener + 1
+                    }
+                    jumlah_dipanggil = jumlah_dipanggil + 1
+                    kalau (mem::baca_u64(pool, 56) == 1) {
+                        i = jumlah_listener + 1
+                    }
+                }
+                i = i + 1
+            }
+            kalau (mem::baca_u64(pool, 64) == 1 or mem::baca_u64(pool, 56) == 1) {
+                current = 0
+            } kalau tidak {
+                node_sekarang := _vdk_component_ptr(app, current)
+                kalau (node_sekarang == 0) {
+                    current = 0
+                } kalau tidak {
+                    current = mem::baca_u64(node_sekarang, 8)
+                }
+            }
+            langkah = langkah + 1
+        }
+    }
+    kalau (callback_gagal == 1) {
+        _g10b := _vdk_app_galat(app, 9)
+    }
+    balik jumlah_dipanggil
+}
+
+f vdk_event_id_terakhir(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 24)
+}
+
+f vdk_event_jenis(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 32)
+}
+
+f vdk_event_target(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 40)
+}
+
+f vdk_event_current_target(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 48)
+}
+
+f vdk_event_x(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 80)
+}
+
+f vdk_event_y(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 88)
+}
+
+f vdk_event_nilai(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 96)
+}
+
+f vdk_event_batalkan(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0 or mem::baca_u64(pool, 24) == 0) {
+        balik 0
+    }
+    _w27 := mem::tulis_u64(pool, 56, 1)
+    balik 1
+}
+
+f vdk_event_hentikan_propagasi(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0 or mem::baca_u64(pool, 24) == 0) {
+        balik 0
+    }
+    _w28 := mem::tulis_u64(pool, 64, 1)
+    balik 1
+}
+
+f vdk_event_cegah_default(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0 or mem::baca_u64(pool, 24) == 0) {
+        balik 0
+    }
+    _w29 := mem::tulis_u64(pool, 72, 1)
+    balik 1
+}
+
+f vdk_event_dibatalkan(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 56)
+}
+
+f vdk_event_default_dicegah(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 72)
+}
+
+f vdk_event_jumlah_listener(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0 - 1
+    }
+    balik mem::baca_u64(pool, 0)
+}
+
+f _vdk_event_hapus_komponen(app: angka, component_id: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    jumlah := mem::baca_u64(pool, 0)
+    kapasitas := mem::baca_u64(app, 184)
+    i := 1
+    selama (i <= jumlah) {
+        entri := _vdk_event_listener_ptr(app, i)
+        sama := mem::baca_u64(entri, 8) == component_id
+        kalau (sama) {
+            listener_id := mem::baca_u64(entri, 0)
+            _off0 := vdk_event_off(app, listener_id)
+            jumlah = jumlah - 1
+        } kalau tidak {
+            i = i + 1
+        }
+    }
+    kalau (mem::baca_u64(pool, 104) == component_id) {
+        _w32 := mem::tulis_u64(pool, 104, 0)
+    }
+    pointer_slots := pool + 112 + kapasitas * 72
+    slot := 0
+    selama (slot < 16) {
+        slot_ptr := pointer_slots + slot * 24
+        kalau (mem::baca_u64(slot_ptr, 16) == component_id) {
+            _w33 := mem::tulis_u64(slot_ptr, 0, 0)
+            _w34 := mem::tulis_u64(slot_ptr, 8, 0)
+            _w35 := mem::tulis_u64(slot_ptr, 16, 0)
+        }
+        slot = slot + 1
+    }
+    balik 1
+}
+
+f _vdk_event_tutup(app: angka) hasil angka {
+    pool := _vdk_event_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    kapasitas := mem::baca_u64(app, 184)
+    i := 1
+    selama (i <= kapasitas) {
+        entri := _vdk_event_listener_ptr(app, i)
+        _w36 := mem::tulis_u64(entri, 56, 0)
+        i = i + 1
+    }
+    _w37 := mem::tulis_u64(pool, 0, 0)
+    _w38 := mem::tulis_u64(pool, 104, 0)
+    pointer_slots := pool + 112 + kapasitas * 72
+    slot := 0
+    selama (slot < 16) {
+        slot_ptr := pointer_slots + slot * 24
+        _w39 := mem::tulis_u64(slot_ptr, 0, 0)
+        _w40 := mem::tulis_u64(slot_ptr, 8, 0)
+        _w41 := mem::tulis_u64(slot_ptr, 16, 0)
+        slot = slot + 1
+    }
+    balik 1
+}
+
+
+f _vdk_input_pool(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(app, 176)
+}
+
+f _vdk_input_slots(app: angka) hasil angka {
+    pool := _vdk_input_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    kapasitas := mem::baca_u64(app, 184)
+    balik pool + 112 + kapasitas * 72
+}
+
+f vdk_component_fokus(app: angka, component_id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or mem::baca_u64(app, 8) != 1) {
+        balik 0
+    }
+    node := _vdk_component_ptr(app, component_id)
+    kalau (node == 0 or mem::baca_u64(node, 136) != 1 or _vdk_component_terlihat_aktif(app, component_id) != 1) {
+        _g0 := _vdk_app_galat(app, 5)
+        balik 0
+    }
+    pool := _vdk_input_pool(app)
+    lama := mem::baca_u64(pool, 104)
+    kalau (lama == component_id) {
+        balik 1
+    }
+    kalau (lama > 0) {
+        _ev0 := vdk_event_dispatch(app, 14, lama, 0, 0, 0)
+    }
+    _w0 := mem::tulis_u64(pool, 104, component_id)
+    _ev1 := vdk_event_dispatch(app, 13, component_id, 0, 0, 0)
+    balik 1
+}
+
+f vdk_component_fokus_ambil(app: angka) hasil angka {
+    pool := _vdk_input_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 104)
+}
+
+f _vdk_input_tipe_pointer(device_kind: angka, phase: angka) hasil angka {
+    kalau (phase < 1 or phase > 4) {
+        balik 0
+    }
+    awal := 1
+    kalau (device_kind == 2) {
+        awal = 5
+    }
+    balik awal + phase - 1
+}
+
+f vdk_input_pointer(app: angka, device_kind: angka, phase: angka, pointer_id: angka, x: angka, y: angka, nilai: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or mem::baca_u64(app, 8) != 1) {
+        balik 0
+    }
+    kalau (device_kind < 1 or device_kind > 3 or phase < 1 or phase > 4 or pointer_id < 0) {
+        _g1 := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    slots := _vdk_input_slots(app)
+    slot := 0
+    tersedia := 0
+    cocok := 0
+    i := 0
+    selama (i < 16) {
+        entri := slots + i * 24
+        aktif := mem::baca_u64(entri, 0) == device_kind + 1
+        sama_id := mem::baca_u64(entri, 8) == pointer_id
+        kalau (aktif and sama_id) {
+            cocok = i + 1
+        }
+        kalau (mem::baca_u64(entri, 0) == 0 and tersedia == 0) {
+            tersedia = i + 1
+        }
+        i = i + 1
+    }
+    target := 0
+    kalau (phase == 1) {
+        kalau (cocok != 0) {
+            slot_lama := slots + (cocok - 1) * 24
+            target_lama := mem::baca_u64(slot_lama, 16)
+            tipe_lama := _vdk_input_tipe_pointer(device_kind, 4)
+            _ev0 := vdk_event_dispatch(app, tipe_lama, target_lama, x, y, nilai)
+            _w0 := mem::tulis_u64(slot_lama, 0, 0)
+            _w1 := mem::tulis_u64(slot_lama, 8, 0)
+            _w2 := mem::tulis_u64(slot_lama, 16, 0)
+            tersedia = cocok
+        }
+        target = vdk_component_hit_test(app, x, y)
+        kalau (target == 0 or tersedia == 0) {
+            balik 0
+        }
+        slot = tersedia
+        slot_baru := slots + (slot - 1) * 24
+        _w3 := mem::tulis_u64(slot_baru, 0, device_kind + 1)
+        _w4 := mem::tulis_u64(slot_baru, 8, pointer_id)
+        _w5 := mem::tulis_u64(slot_baru, 16, target)
+    } kalau tidak {
+        kalau (cocok == 0) {
+            balik 0
+        }
+        slot = cocok
+        slot_aktif := slots + (slot - 1) * 24
+        target = mem::baca_u64(slot_aktif, 16)
+    }
+    event_type := _vdk_input_tipe_pointer(device_kind, phase)
+    dispatched := vdk_event_dispatch(app, event_type, target, x, y, nilai)
+    kalau (phase == 3 or phase == 4) {
+        slot_selesai := slots + (slot - 1) * 24
+        _w6 := mem::tulis_u64(slot_selesai, 0, 0)
+        _w7 := mem::tulis_u64(slot_selesai, 8, 0)
+        _w8 := mem::tulis_u64(slot_selesai, 16, 0)
+    }
+    balik dispatched
+}
+
+f vdk_input_mouse(app: angka, phase: angka, pointer_id: angka, x: angka, y: angka, tombol: angka) hasil angka {
+    balik vdk_input_pointer(app, 1, phase, pointer_id, x, y, tombol)
+}
+
+f vdk_input_touch(app: angka, phase: angka, pointer_id: angka, x: angka, y: angka, tekanan: angka) hasil angka {
+    balik vdk_input_pointer(app, 2, phase, pointer_id, x, y, tekanan)
+}
+
+f vdk_input_keyboard(app: angka, phase: angka, keycode: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or mem::baca_u64(app, 8) != 1) {
+        balik 0
+    }
+    kalau (phase < 1 or phase > 3) {
+        _g2 := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    target := vdk_component_fokus_ambil(app)
+    kalau (target == 0) {
+        balik 0
+    }
+    event_type := 9 + phase - 1
+    balik vdk_event_dispatch(app, event_type, target, 0, 0, keycode)
+}
+
+f vdk_input_teks(app: angka, codepoint: angka) hasil angka {
+    kalau (codepoint < 0 or codepoint > 1114111 or (codepoint >= 55296 and codepoint <= 57343)) {
+        _g3 := _vdk_app_galat(app, 9)
+        balik 0
+    }
+    target := vdk_component_fokus_ambil(app)
+    kalau (target == 0) {
+        balik 0
+    }
+    balik vdk_event_dispatch(app, 12, target, 0, 0, codepoint)
+}
+
+f vdk_input_gesture(app: angka, x: angka, y: angka, gesture: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or mem::baca_u64(app, 8) != 1) {
+        balik 0
+    }
+    target := vdk_component_hit_test(app, x, y)
+    kalau (target == 0) {
+        balik 0
+    }
+    balik vdk_event_dispatch(app, 15, target, x, y, gesture)
+}
+
+// Vue-Lang VDK Layout Engine.
+
+f _vdk_layout_record(app: angka, id: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or id < 1 or id > mem::baca_u64(app, 24)) {
+        balik 0
+    }
+    daftar := mem::baca_u64(app, 96)
+    balik daftar + (id - 1) * 352 + 160
+}
+
+f vdk_layout_fixed(app: angka, id: angka, lebar: angka, tinggi: angka) hasil angka {
+    record := _vdk_layout_record(app, id)
+    kalau (record == 0 or lebar < 0 or tinggi < 0) {
+        balik 0
+    }
+    node := record - 160
+    _w0 := mem::tulis_u64(record, 0, 0)
+    _w1 := mem::tulis_u64(record, 8, lebar)
+    _w2 := mem::tulis_u64(record, 16, 0)
+    _w3 := mem::tulis_u64(record, 24, tinggi)
+    _w4 := mem::tulis_u64(record, 40, lebar)
+    _w5 := mem::tulis_u64(record, 56, tinggi)
+    _w6 := mem::tulis_u64(record, 168, lebar)
+    _w7 := mem::tulis_u64(record, 176, tinggi)
+    _w8 := mem::tulis_u64(record, 160, 1)
+    _w9 := mem::tulis_u64(node, 64, lebar)
+    _w10 := mem::tulis_u64(node, 72, tinggi)
+    _w11 := mem::tulis_u64(node, 104, 1)
+    balik 1
+}
+
+f vdk_layout_fixed_max(app: angka, id: angka, lebar: angka, tinggi: angka, max_lebar: angka, max_tinggi: angka) hasil angka {
+    record := _vdk_layout_record(app, id)
+    kalau (record == 0 or lebar < 0 or tinggi < 0 or max_lebar < 0 or max_tinggi < 0) {
+        balik 0
+    }
+    node := record - 160
+    _wm0 := mem::tulis_u64(record, 0, 0)
+    _wm1 := mem::tulis_u64(record, 8, lebar)
+    _wm2 := mem::tulis_u64(record, 16, 0)
+    _wm3 := mem::tulis_u64(record, 24, tinggi)
+    _wm4 := mem::tulis_u64(record, 40, max_lebar)
+    _wm5 := mem::tulis_u64(record, 56, max_tinggi)
+    _wm6 := mem::tulis_u64(record, 168, lebar)
+    _wm7 := mem::tulis_u64(record, 176, tinggi)
+    _wm8 := mem::tulis_u64(record, 160, 1)
+    _wm9 := mem::tulis_u64(node, 64, lebar)
+    _wm10 := mem::tulis_u64(node, 72, tinggi)
+    balik 1
+}
+
+f vdk_layout_fill(app: angka, id: angka) hasil angka {
+    record := _vdk_layout_record(app, id)
+    kalau (record == 0) {
+        balik 0
+    }
+    node := record - 160
+    _f0 := mem::tulis_u64(record, 0, 1)
+    _f1 := mem::tulis_u64(record, 16, 1)
+    _f2 := mem::tulis_u64(record, 160, 1)
+    _f3 := mem::tulis_u64(node, 104, 1)
+    balik 1
+}
+
+f vdk_layout_fill_width(app: angka, id: angka, tinggi: angka) hasil angka {
+    record := _vdk_layout_record(app, id)
+    kalau (record == 0 or tinggi < 0) {
+        balik 0
+    }
+    node := record - 160
+    _fw0 := mem::tulis_u64(record, 0, 1)
+    _fw1 := mem::tulis_u64(record, 16, 0)
+    _fw2 := mem::tulis_u64(record, 24, tinggi)
+    _fw3 := mem::tulis_u64(record, 176, tinggi)
+    _fw4 := mem::tulis_u64(record, 160, 1)
+    _fw5 := mem::tulis_u64(node, 72, tinggi)
+    balik 1
+}
+
+f vdk_layout_wrap(app: angka, id: angka) hasil angka {
+    record := _vdk_layout_record(app, id)
+    kalau (record == 0) {
+        balik 0
+    }
+    node := record - 160
+    _wr0 := mem::tulis_u64(record, 0, 2)
+    _wr1 := mem::tulis_u64(record, 16, 2)
+    _wr2 := mem::tulis_u64(record, 160, 1)
+    _wr3 := mem::tulis_u64(node, 104, 1)
+    balik 1
+}
+
+f vdk_layout_padding(app: angka, id: angka, kiri: angka, atas: angka, kanan: angka, bawah: angka) hasil angka {
+    record := _vdk_layout_record(app, id)
+    kalau (record == 0 or kiri < 0 or atas < 0 or kanan < 0 or bawah < 0) {
+        balik 0
+    }
+    node := record - 160
+    _p0 := mem::tulis_u64(record, 64, kiri)
+    _p1 := mem::tulis_u64(record, 72, atas)
+    _p2 := mem::tulis_u64(record, 80, kanan)
+    _p3 := mem::tulis_u64(record, 88, bawah)
+    _p4 := mem::tulis_u64(record, 160, 1)
+    _p5 := mem::tulis_u64(node, 104, 1)
+    balik 1
+}
+
+f vdk_layout_margin(app: angka, id: angka, kiri: angka, atas: angka, kanan: angka, bawah: angka) hasil angka {
+    record := _vdk_layout_record(app, id)
+    kalau (record == 0 or kiri < 0 or atas < 0 or kanan < 0 or bawah < 0) {
+        balik 0
+    }
+    node := record - 160
+    _m0 := mem::tulis_u64(record, 96, kiri)
+    _m1 := mem::tulis_u64(record, 104, atas)
+    _m2 := mem::tulis_u64(record, 112, kanan)
+    _m3 := mem::tulis_u64(record, 120, bawah)
+    _m4 := mem::tulis_u64(record, 160, 1)
+    _m5 := mem::tulis_u64(node, 104, 1)
+    balik 1
+}
+
+f vdk_layout_gap(app: angka, id: angka, gap: angka) hasil angka {
+    record := _vdk_layout_record(app, id)
+    kalau (record == 0 or gap < 0) {
+        balik 0
+    }
+    node := record - 160
+    _g0 := mem::tulis_u64(record, 128, gap)
+    _g1 := mem::tulis_u64(record, 160, 1)
+    _g2 := mem::tulis_u64(node, 104, 1)
+    balik 1
+}
+
+f vdk_layout_alignment(app: angka, id: angka, align_x: angka, align_y: angka) hasil angka {
+    record := _vdk_layout_record(app, id)
+    kalau (record == 0 or align_x < 0 or align_x > 3 or align_y < 0 or align_y > 3) {
+        balik 0
+    }
+    node := record - 160
+    _al0 := mem::tulis_u64(record, 136, align_x)
+    _al1 := mem::tulis_u64(record, 144, align_y)
+    _al2 := mem::tulis_u64(record, 160, 1)
+    _al3 := mem::tulis_u64(node, 104, 1)
+    balik 1
+}
+
+f vdk_layout_direction(app: angka, id: angka, direction: angka) hasil angka {
+    record := _vdk_layout_record(app, id)
+    kalau (record == 0 or direction < 0 or direction > 2) {
+        balik 0
+    }
+    node := record - 160
+    _dir0 := mem::tulis_u64(record, 152, direction)
+    _dir1 := mem::tulis_u64(record, 160, 1)
+    _dir2 := mem::tulis_u64(node, 104, 1)
+    balik 1
+}
+
+f vdk_layout_overflow(app: angka, id: angka) hasil angka {
+    record := _vdk_layout_record(app, id)
+    kalau (record == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(record, 184)
+}
+
+f vdk_layout_dirty_count(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0 - 1
+    }
+    count := 0
+    jumlah := mem::baca_u64(app, 24)
+    i := 1
+    selama (i <= jumlah) {
+        record := _vdk_layout_record(app, i)
+        kalau (record != 0 and mem::baca_u64(record, 160) == 1) {
+            count = count + 1
+        }
+        i = i + 1
+    }
+    balik count
+}
+
+f vdk_component_enabled(app: angka, id: angka, enabled: angka) hasil angka {
+    node := _vdk_component_ptr(app, id)
+    kalau (node == 0 or mem::baca_u64(node, 40) == 3) {
+        balik 0
+    }
+    kalau (enabled != 0 and enabled != 1) {
+        balik 0
+    }
+    _en0 := mem::tulis_u64(node, 152, enabled)
+    _en1 := mem::tulis_u64(node, 104, 1)
+    balik 1
+}
+
+f vdk_layout_run(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or mem::baca_u64(app, 8) != 1) {
+        balik 0
+    }
+    root := mem::baca_u64(app, 168)
+    kalau (root == 0) {
+        balik 0
+    }
+    viewport_w := mem::baca_u64(app, 128)
+    viewport_h := mem::baca_u64(app, 136)
+    jumlah := mem::baca_u64(app, 24)
+
+    i := 1
+    selama (i <= jumlah) {
+        node := _vdk_component_ptr(app, i)
+        record := _vdk_layout_record(app, i)
+        kalau (node != 0 and record != 0) {
+            kalau (mem::baca_u64(record, 168) == 0 and mem::baca_u64(record, 176) == 0) {
+                init_w := mem::baca_u64(node, 64)
+                init_h := mem::baca_u64(node, 72)
+                _l0 := mem::tulis_u64(record, 0, 0)
+                _l1 := mem::tulis_u64(record, 8, init_w)
+                _l2 := mem::tulis_u64(record, 16, 0)
+                _l3 := mem::tulis_u64(record, 24, init_h)
+                _l4 := mem::tulis_u64(record, 168, init_w)
+                _l5 := mem::tulis_u64(record, 176, init_h)
+            }
+        }
+        i = i + 1
+    }
+
+    i := 1
+    selama (i <= jumlah) {
+        node := _vdk_component_ptr(app, i)
+        record := _vdk_layout_record(app, i)
+        kalau (node != 0 and record != 0 and mem::baca_u64(node, 40) != 3) {
+            parent_id := mem::baca_u64(node, 8)
+            available_w := viewport_w
+            available_h := viewport_h
+            kalau (parent_id != 0) {
+                parent_node := _vdk_component_ptr(app, parent_id)
+                parent_record := _vdk_layout_record(app, parent_id)
+                kalau (parent_node != 0 and parent_record != 0) {
+                    available_w := mem::baca_u64(parent_node, 64)
+                    available_h := mem::baca_u64(parent_node, 72)
+                    pad_l := mem::baca_u64(parent_record, 64)
+                    pad_r := mem::baca_u64(parent_record, 80)
+                    pad_t := mem::baca_u64(parent_record, 72)
+                    pad_b := mem::baca_u64(parent_record, 88)
+                    available_w = available_w - pad_l - pad_r
+                    available_h = available_h - pad_t - pad_b
+                    kalau (available_w < 0) {
+                        available_w = 0
+                    }
+                    kalau (available_h < 0) {
+                        available_h = 0
+                    }
+                }
+            }
+            margin_l := mem::baca_u64(record, 96)
+            margin_r := mem::baca_u64(record, 112)
+            margin_t := mem::baca_u64(record, 104)
+            margin_b := mem::baca_u64(record, 120)
+            outer_w := available_w - margin_l - margin_r
+            outer_h := available_h - margin_t - margin_b
+            kalau (outer_w < 0) {
+                outer_w = 0
+            }
+            kalau (outer_h < 0) {
+                outer_h = 0
+            }
+            mode_w := mem::baca_u64(record, 0)
+            value_w := mem::baca_u64(record, 8)
+            mode_h := mem::baca_u64(record, 16)
+            value_h := mem::baca_u64(record, 24)
+            final_w := value_w
+            kalau (mode_w == 1) {
+                final_w = outer_w
+            }
+            kalau (mode_w == 3) {
+                final_w = outer_w * value_w / 100
+            }
+            final_h := value_h
+            kalau (mode_h == 1) {
+                final_h = outer_h
+            }
+            kalau (mode_h == 3) {
+                final_h = outer_h * value_h / 100
+            }
+            min_w := mem::baca_u64(record, 32)
+            max_w := mem::baca_u64(record, 40)
+            min_h := mem::baca_u64(record, 48)
+            max_h := mem::baca_u64(record, 56)
+            kalau (min_w > 0 and final_w < min_w) {
+                final_w = min_w
+            }
+            kalau (max_w > 0 and final_w > max_w) {
+                final_w = max_w
+            }
+            kalau (min_h > 0 and final_h < min_h) {
+                final_h = min_h
+            }
+            kalau (max_h > 0 and final_h > max_h) {
+                final_h = max_h
+            }
+            kalau (final_w < 0) {
+                final_w = 0
+            }
+            kalau (final_h < 0) {
+                final_h = 0
+            }
+            final_x := margin_l
+            final_y := margin_t
+            kalau (parent_id != 0) {
+                parent_node := _vdk_component_ptr(app, parent_id)
+                parent_record := _vdk_layout_record(app, parent_id)
+                kalau (parent_node != 0 and parent_record != 0) {
+                    direction := mem::baca_u64(parent_record, 152)
+                    gap := mem::baca_u64(parent_record, 128)
+                    pad_l := mem::baca_u64(parent_record, 64)
+                    pad_t := mem::baca_u64(parent_record, 72)
+                    parent_x := mem::baca_u64(parent_node, 48)
+                    parent_y := mem::baca_u64(parent_node, 56)
+                    kalau (direction == 1) {
+                        cursor_x := parent_x + pad_l
+                        sibling := mem::baca_u64(parent_node, 16)
+                        langkah := 0
+                        fixed_sum := 0
+                        visible_count := 0
+                        fill_count := 0
+                        selama (sibling != 0 and langkah <= jumlah) {
+                            sibling_node := _vdk_component_ptr(app, sibling)
+                            kalau (sibling_node != 0 and mem::baca_u64(sibling_node, 40) != 3 and mem::baca_u64(sibling_node, 144) == 1) {
+                                sibling_record := _vdk_layout_record(app, sibling)
+                                sibling_mode := mem::baca_u64(sibling_record, 0)
+                                sibling_w := mem::baca_u64(sibling_record, 168)
+                                sibling_ml := mem::baca_u64(sibling_record, 96)
+                                sibling_mr := mem::baca_u64(sibling_record, 112)
+                                kalau (sibling_mode == 1) {
+                                    fill_count = fill_count + 1
+                                } kalau tidak {
+                                    fixed_sum = fixed_sum + sibling_w + sibling_ml + sibling_mr
+                                }
+                                visible_count = visible_count + 1
+                            }
+                            sibling = mem::baca_u64(sibling_node, 24)
+                            langkah = langkah + 1
+                        }
+                        gap_total := 0
+                        kalau (visible_count > 1) {
+                            gap_total = (visible_count - 1) * gap
+                        }
+                        parent_w := mem::baca_u64(parent_node, 64)
+                        pad_r := mem::baca_u64(parent_record, 80)
+                        content_w := parent_w - pad_l - pad_r
+                        fill_w := 0
+                        remaining := content_w - fixed_sum - gap_total
+                        kalau (remaining < 0) {
+                            remaining = 0
+                        }
+                        kalau (fill_count > 0) {
+                            fill_w = remaining / fill_count
+                        }
+                        sibling = mem::baca_u64(parent_node, 16)
+                        langkah = 0
+                        selama (sibling != 0 and langkah <= jumlah) {
+                            sibling_node := _vdk_component_ptr(app, sibling)
+                            kalau (sibling_node != 0 and mem::baca_u64(sibling_node, 40) != 3 and mem::baca_u64(sibling_node, 144) == 1) {
+                                sibling_record := _vdk_layout_record(app, sibling)
+                                sibling_w := mem::baca_u64(sibling_record, 168)
+                                sibling_h := mem::baca_u64(sibling_record, 176)
+                                sibling_ml := mem::baca_u64(sibling_record, 96)
+                                sibling_mr := mem::baca_u64(sibling_record, 112)
+                                sibling_mt := mem::baca_u64(sibling_record, 104)
+                                kalau (mem::baca_u64(sibling_record, 0) == 1) {
+                                    sibling_w = fill_w
+                                }
+                                sibling_align_y := mem::baca_u64(sibling_record, 144)
+                                y_offset := 0
+                                parent_h := mem::baca_u64(parent_node, 72)
+                                pad_b := mem::baca_u64(parent_record, 88)
+                                content_h := parent_h - pad_t - pad_b
+                                kalau (sibling_align_y == 1) {
+                                    y_offset = (content_h - sibling_h) / 2
+                                }
+                                kalau (sibling_align_y == 2) {
+                                    y_offset = content_h - sibling_h
+                                }
+                                kalau (sibling_align_y == 3) {
+                                    sibling_h = content_h
+                                }
+                                _sx0 := mem::tulis_u64(sibling_node, 48, cursor_x + sibling_ml)
+                                _sy0 := mem::tulis_u64(sibling_node, 56, parent_y + pad_t + sibling_mt + y_offset)
+                                _sw0 := mem::tulis_u64(sibling_node, 64, sibling_w)
+                                _sh0 := mem::tulis_u64(sibling_node, 72, sibling_h)
+                                _srw := mem::tulis_u64(sibling_record, 168, sibling_w)
+                                _srh := mem::tulis_u64(sibling_record, 176, sibling_h)
+                                cursor_x = cursor_x + sibling_ml + sibling_w + sibling_mr + gap
+                            }
+                            sibling = mem::baca_u64(sibling_node, 24)
+                            langkah = langkah + 1
+                        }
+                        kalau (cursor_x > parent_x + pad_l + content_w) {
+                            _ov0 := mem::tulis_u64(parent_record, 184, 1)
+                        }
+                    } kalau tidak {
+                        kalau (direction == 2) {
+                            cursor_y := parent_y + pad_t
+                            sibling := mem::baca_u64(parent_node, 16)
+                            langkah := 0
+                            selama (sibling != 0 and langkah <= jumlah) {
+                                sibling_node := _vdk_component_ptr(app, sibling)
+                                kalau (sibling_node != 0 and mem::baca_u64(sibling_node, 40) != 3 and mem::baca_u64(sibling_node, 144) == 1) {
+                                    sibling_record := _vdk_layout_record(app, sibling)
+                                    sibling_w := mem::baca_u64(sibling_record, 168)
+                                    sibling_h := mem::baca_u64(sibling_record, 176)
+                                    sibling_ml := mem::baca_u64(sibling_record, 96)
+                                    sibling_mr := mem::baca_u64(sibling_record, 112)
+                                    sibling_mt := mem::baca_u64(sibling_record, 104)
+                                    sibling_align_x := mem::baca_u64(sibling_record, 136)
+                                    parent_w := mem::baca_u64(parent_node, 64)
+                                    pad_l := mem::baca_u64(parent_record, 64)
+                                    pad_r := mem::baca_u64(parent_record, 80)
+                                    content_w := parent_w - pad_l - pad_r
+                                    x_offset := 0
+                                    kalau (sibling_align_x == 1) {
+                                        x_offset = (content_w - sibling_w) / 2
+                                    }
+                                    kalau (sibling_align_x == 2) {
+                                        x_offset = content_w - sibling_w
+                                    }
+                                    kalau (sibling_align_x == 3) {
+                                        sibling_w = content_w
+                                    }
+                                    _vx0 := mem::tulis_u64(sibling_node, 48, parent_x + pad_l + sibling_ml + x_offset)
+                                    _vy0 := mem::tulis_u64(sibling_node, 56, cursor_y + sibling_mt)
+                                    _vw0 := mem::tulis_u64(sibling_node, 64, sibling_w)
+                                    _vh0 := mem::tulis_u64(sibling_node, 72, sibling_h)
+                                    _vwr := mem::tulis_u64(sibling_record, 168, sibling_w)
+                                    cursor_y = cursor_y + sibling_mt + sibling_h + mem::baca_u64(sibling_record, 120) + gap
+                                }
+                                sibling = mem::baca_u64(sibling_node, 24)
+                                langkah = langkah + 1
+                            }
+                            parent_h := mem::baca_u64(parent_node, 72)
+                            pad_b := mem::baca_u64(parent_record, 88)
+                            kalau (cursor_y > parent_y + parent_h - pad_b) {
+                                _ov1 := mem::tulis_u64(parent_record, 184, 1)
+                            }
+                        } kalau tidak {
+                            sibling := mem::baca_u64(parent_node, 16)
+                            langkah := 0
+                            sementara_x := parent_x + pad_l
+                            sementara_y := parent_y + pad_t
+                            selama (sibling != 0 and langkah <= jumlah) {
+                                sibling_node := _vdk_component_ptr(app, sibling)
+                                kalau (sibling_node != 0 and mem::baca_u64(sibling_node, 40) != 3 and mem::baca_u64(sibling_node, 144) == 1) {
+                                    sibling_record := _vdk_layout_record(app, sibling)
+                                    sibling_w := mem::baca_u64(sibling_record, 168)
+                                    sibling_h := mem::baca_u64(sibling_record, 176)
+                                    sibling_ml := mem::baca_u64(sibling_record, 96)
+                                    sibling_mt := mem::baca_u64(sibling_record, 104)
+                                    align_x := mem::baca_u64(sibling_record, 136)
+                                    align_y := mem::baca_u64(sibling_record, 144)
+                                    parent_w := mem::baca_u64(parent_node, 64)
+                                    parent_h := mem::baca_u64(parent_node, 72)
+                                    pad_r := mem::baca_u64(parent_record, 80)
+                                    pad_b := mem::baca_u64(parent_record, 88)
+                                    content_w := parent_w - pad_l - pad_r
+                                    content_h := parent_h - pad_t - pad_b
+                                    x_offset := 0
+                                    y_offset := 0
+                                    kalau (align_x == 1) {
+                                        x_offset = (content_w - sibling_w) / 2
+                                    }
+                                    kalau (align_x == 2) {
+                                        x_offset = content_w - sibling_w
+                                    }
+                                    kalau (align_x == 3) {
+                                        sibling_w = content_w
+                                    }
+                                    kalau (align_y == 1) {
+                                        y_offset = (content_h - sibling_h) / 2
+                                    }
+                                    kalau (align_y == 2) {
+                                        y_offset = content_h - sibling_h
+                                    }
+                                    kalau (align_y == 3) {
+                                        sibling_h = content_h
+                                    }
+                                    _ox0 := mem::tulis_u64(sibling_node, 48, sementara_x + sibling_ml + x_offset)
+                                    _oy0 := mem::tulis_u64(sibling_node, 56, sementara_y + sibling_mt + y_offset)
+                                    _ow0 := mem::tulis_u64(sibling_node, 64, sibling_w)
+                                    _oh0 := mem::tulis_u64(sibling_node, 72, sibling_h)
+                                }
+                                sibling = mem::baca_u64(sibling_node, 24)
+                                langkah = langkah + 1
+                            }
+                        }
+                    }
+                }
+            }
+            kalau (parent_id == 0) {
+                root_ml := mem::baca_u64(record, 96)
+                root_mt := mem::baca_u64(record, 104)
+                _rx := mem::tulis_u64(node, 48, root_ml)
+                _ry := mem::tulis_u64(node, 56, root_mt)
+            }
+            _rw := mem::tulis_u64(node, 64, final_w)
+            _rh := mem::tulis_u64(node, 72, final_h)
+            _rr := mem::tulis_u64(record, 168, final_w)
+            _rh2 := mem::tulis_u64(record, 176, final_h)
+            _rd := mem::tulis_u64(record, 160, 0)
+            _rn := mem::tulis_u64(node, 104, 1)
+        }
+        i = i + 1
+    }
+
+    i := 1
+    selama (i <= jumlah) {
+        node := _vdk_component_ptr(app, i)
+        kalau (node != 0 and mem::baca_u64(node, 40) == 1) {
+            _zz := mem::tulis_u64(node, 104, 1)
+        }
+        i = i + 1
+    }
+    balik 1
+}
+
+f vdk_layout_viewport(app: angka, lebar: angka, tinggi: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0 or lebar < 1 or lebar > 4096 or tinggi < 1 or tinggi > 4096) {
+        balik 0
+    }
+    piksel := lebar * tinggi
+    kalau (piksel > 4194304) {
+        balik 0
+    }
+    _vpw := mem::tulis_u64(app, 128, lebar)
+    _vph := mem::tulis_u64(app, 136, tinggi)
+    root := mem::baca_u64(app, 168)
+    kalau (root != 0) {
+        record := _vdk_layout_record(app, root)
+        node := _vdk_component_ptr(app, root)
+        kalau (record != 0) {
+            _vpd := mem::tulis_u64(record, 160, 1)
+        }
+        kalau (node != 0) {
+            _vpn := mem::tulis_u64(node, 104, 1)
+        }
+    }
+    balik vdk_layout_run(app)
+}
+
+// Vue-Lang VDK Native Rendering: bounded software command pipeline.
+
+f _vdk_native_pool(app: angka) hasil angka {
+    kalau (_vdk_app_valid(app) == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(app, 188)
+}
+
+f vdk_native_backend(app: angka) hasil angka {
+    pool := _vdk_native_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    balik mem::baca_u64(pool, 24)
+}
+
+f vdk_native_init(app: angka) hasil angka {
+    pool := _vdk_native_pool(app)
+    kalau (pool == 0) {
+        pool = mem::alok(4992)
+        kalau (pool == 0 or pool < 0) {
+            _g0 := _vdk_app_galat(app, 8)
+            balik 0
+        }
+        resource_count := mem::baca_u64(app, 72)
+        resource_capacity := mem::baca_u64(app, 80)
+        kalau (resource_count >= resource_capacity) {
+            _free0 := mem::bebas(pool, 4992)
+            _g1 := _vdk_app_galat(app, 8)
+            balik 0
+        }
+        resource := mem::baca_u64(app, 120)
+        resource_entry := resource + resource_count * 32
+        _r0 := mem::tulis_u64(resource_entry, 0, pool)
+        _r1 := mem::tulis_u64(resource_entry, 8, 4992)
+        _r2 := mem::tulis_u64(resource_entry, 16, 1)
+        _r3 := mem::tulis_u64(resource_entry, 24, 1)
+        _r4 := mem::tulis_u64(app, 72, resource_count + 1)
+        _r5 := mem::tulis_u64(app, 188, pool)
+        _r6 := mem::tulis_u64(pool, 16, 0)
+    } kalau tidak {
+        kalau (mem::baca_u64(pool, 16) == 1) {
+            balik 1
+        }
+    }
+    i := 0
+    selama (i < 64) {
+        cmd := pool + 128 + i * 64
+        j := 0
+        selama (j < 8) {
+            _i0 := mem::tulis_u64(cmd, j * 8, 0)
+            j = j + 1
+        }
+        i = i + 1
+    }
+    i := 0
+    selama (i < 16) {
+        image := pool + 4224 + i * 48
+        j := 0
+        selama (j < 6) {
+            _i1 := mem::tulis_u64(image, j * 8, 0)
+            j = j + 1
+        }
+        i = i + 1
+    }
+    w := mem::baca_u64(app, 128)
+    h := mem::baca_u64(app, 136)
+    _i0 := mem::tulis_u64(pool, 16, 1)
+    _i1 := mem::tulis_u64(pool, 24, 3)
+    _i2 := mem::tulis_u64(pool, 32, 0)
+    _i3 := mem::tulis_u64(pool, 40, 0)
+    _i4 := mem::tulis_u64(pool, 48, 0)
+    _i5 := mem::tulis_u64(pool, 56, w)
+    _i6 := mem::tulis_u64(pool, 64, h)
+    _i7 := mem::tulis_u64(pool, 72, 0)
+    _i8 := mem::tulis_u64(pool, 80, 0)
+    _i9 := mem::tulis_u64(pool, 88, w)
+    _i10 := mem::tulis_u64(pool, 96, h)
+    _i11 := mem::tulis_u64(pool, 104, 1000)
+    _i12 := mem::tulis_u64(pool, 0, 0)
+    balik 1
+}
+
+f _vdk_native_render_shutdown(app: angka) hasil angka {
+    pool := _vdk_native_pool(app)
+    kalau (pool == 0) {
+        balik 1
+    }
+    i := 0
+    selama (i < 64) {
+        cmd := pool + 128 + i * 64
+        _s0 := mem::tulis_u64(cmd, 0, 0)
+        i = i + 1
+    }
+    i := 0
+    selama (i < 16) {
+        image := pool + 4224 + i * 48
+        aktif := mem::baca_u64(image, 40)
+        ptr := mem::baca_u64(image, 8)
+        kalau (aktif == 1 and ptr != 0) {
+            _s1 := vdk_app_resource_lepas(app, ptr)
+        }
+        _s2 := mem::tulis_u64(image, 40, 0)
+        i = i + 1
+    }
+    _s3 := mem::tulis_u64(pool, 0, 0)
+    _s4 := mem::tulis_u64(pool, 16, 0)
+    _s5 := vdk_app_resource_lepas(app, pool)
+    _s6 := mem::tulis_u64(app, 188, 0)
+    balik 1
+}
+
+f vdk_native_shutdown(app: angka) hasil angka {
+    balik _vdk_native_render_shutdown(app)
+}
+
+f vdk_native_begin_frame(app: angka) hasil angka {
+    pool := _vdk_native_pool(app)
+    kalau (mem::baca_u64(app, 8) != 1) {
+        balik 0
+    }
+    kalau (pool == 0) {
+        balik 0
+    }
+    i := 0
+    selama (i < 64) {
+        cmd := pool + 128 + i * 64
+        j := 0
+        selama (j < 8) {
+            _b0 := mem::tulis_u64(cmd, j * 8, 0)
+            j = j + 1
+        }
+        i = i + 1
+    }
+    w := mem::baca_u64(app, 128)
+    h := mem::baca_u64(app, 136)
+    _b1 := mem::tulis_u64(pool, 0, 0)
+    _b2 := mem::tulis_u64(pool, 32, mem::baca_u64(pool, 32) + 1)
+    _b3 := mem::tulis_u64(pool, 72, 0)
+    _b4 := mem::tulis_u64(pool, 80, 0)
+    _b5 := mem::tulis_u64(pool, 88, w)
+    _b6 := mem::tulis_u64(pool, 96, h)
+    _b7 := mem::tulis_u64(pool, 16, 2)
+    _b8 := mem::tulis_u64(pool, 40, 0)
+    _b9 := mem::tulis_u64(pool, 48, 0)
+    _b10 := mem::tulis_u64(pool, 104, 1000)
+    balik 1
+}
+
+f _vdk_native_command(app: angka, type: angka, x: angka, y: angka, w: angka, h: angka, color: angka, alpha: angka, extra: angka) hasil angka {
+    pool := _vdk_native_pool(app)
+    kalau (pool == 0) {
+        canvas := mem::baca_u64(app, 88)
+        kalau (canvas == 0) {
+            balik 0
+        }
+        kalau (type == 1) {
+            _direct1 := kg_kotak_bulat(canvas, 0, 0, mem::baca_u64(app, 128), mem::baca_u64(app, 136), 0, color, alpha)
+        } kalau tidak {
+            kalau (type == 2) {
+                _direct2 := kg_kotak_bulat(canvas, x, y, w, h, 0, color, alpha)
+            } kalau tidak {
+                kalau (type == 3) {
+                    _direct3 := kg_kotak_bulat(canvas, x, y, w, h, extra, color, alpha)
+                } kalau tidak {
+                    kalau (type == 5) {
+                        radius := w
+                        yy := y - radius
+                        selama (yy <= y + radius) {
+                            xx := x - radius
+                            selama (xx <= x + radius) {
+                                dx := xx - x
+                                dy := yy - y
+                                kalau (dx * dx + dy * dy <= radius * radius) {
+                                    _direct4 := kg_titik_blend(canvas, xx, yy, color, alpha)
+                                }
+                                xx = xx + 1
+                            }
+                            yy = yy + 1
+                        }
+                    } kalau tidak {
+                        kalau (type == 4) {
+                            lx := x
+                            ly := y
+                            ex := x + w
+                            ey := y + h
+                            selama (lx <= ex) {
+                                py := ly
+                                selama (py <= ey) {
+                                    _direct5 := kg_titik_blend(canvas, lx, py, color, alpha)
+                                    py = py + 1
+                                }
+                                lx = lx + 1
+                            }
+                        } kalau tidak {
+                            kalau (type == 6) {
+                                codepoint := extra / 1000
+                                scale := extra % 1000
+                                kalau (scale < 1) {
+                                    scale = 1
+                                }
+                                row := 0
+                                selama (row < 7) {
+                                    pattern := _vdk_native_glyph_row(codepoint, row)
+                                    col := 0
+                                    selama (col < 5) {
+                                        bit_mask := 1
+                                        shift := 4 - col
+                                        m := 0
+                                        selama (m < shift) {
+                                            bit_mask = bit_mask * 2
+                                            m = m + 1
+                                        }
+                                        bit_on := 0
+                                        kalau (pattern >= bit_mask) {
+                                            bit_on = 1
+                                            pattern = pattern - bit_mask
+                                        }
+                                        kalau (bit_on == 1) {
+                                            sy := 0
+                                            selama (sy < scale) {
+                                                sx := 0
+                                                selama (sx < scale) {
+                                                    px := x + col * scale + sx
+                                                    py := y + row * scale + sy
+                                                    _direct_text := kg_titik_blend(canvas, px, py, color, alpha)
+                                                    sx = sx + 1
+                                                }
+                                                sy = sy + 1
+                                            }
+                                        }
+                                        col = col + 1
+                                    }
+                                    row = row + 1
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        balik 1
+    }
+    kalau (mem::baca_u64(pool, 16) != 2) {
+        balik 0
+    }
+    count := mem::baca_u64(pool, 0)
+    kalau (count >= 64) {
+        balik 0
+    }
+    cmd := pool + 128 + count * 64
+    _c0 := mem::tulis_u64(cmd, 0, type)
+    _c1 := mem::tulis_u64(cmd, 8, x)
+    _c2 := mem::tulis_u64(cmd, 16, y)
+    _c3 := mem::tulis_u64(cmd, 24, w)
+    _c4 := mem::tulis_u64(cmd, 32, h)
+    _c5 := mem::tulis_u64(cmd, 40, color)
+    _c6 := mem::tulis_u64(cmd, 48, alpha)
+    _c7 := mem::tulis_u64(cmd, 56, extra)
+    _c8 := mem::tulis_u64(pool, 0, count + 1)
+    balik count + 1
+}
+
+f vdk_native_clear(app: angka, color: angka) hasil angka {
+    kalau (color < 0 or color > 16777215) {
+        balik 0
+    }
+    balik _vdk_native_command(app, 1, 0, 0, mem::baca_u64(app, 128), mem::baca_u64(app, 136), color, 255, 0)
+}
+
+f vdk_native_rect(app: angka, x: angka, y: angka, w: angka, h: angka, color: angka, alpha: angka) hasil angka {
+    kalau (w < 0 or h < 0 or alpha < 0 or alpha > 255 or color < 0 or color > 16777215) {
+        balik 0
+    }
+    balik _vdk_native_command(app, 2, x, y, w, h, color, alpha, 0)
+}
+
+f vdk_native_rounded_rect(app: angka, x: angka, y: angka, w: angka, h: angka, radius: angka, color: angka, alpha: angka) hasil angka {
+    kalau (w < 0 or h < 0 or radius < 0 or alpha < 0 or alpha > 255 or color < 0 or color > 16777215) {
+        balik 0
+    }
+    balik _vdk_native_command(app, 3, x, y, w, h, color, alpha, radius)
+}
+
+f vdk_native_line(app: angka, x0: angka, y0: angka, x1: angka, y1: angka, color: angka, alpha: angka) hasil angka {
+    kalau (alpha < 0 or alpha > 255 or color < 0 or color > 16777215) {
+        balik 0
+    }
+    balik _vdk_native_command(app, 4, x0, y0, x1 - x0, y1 - y0, color, alpha, 0)
+}
+
+f vdk_native_circle(app: angka, cx: angka, cy: angka, radius: angka, color: angka, alpha: angka) hasil angka {
+    kalau (radius < 0 or alpha < 0 or alpha > 255 or color < 0 or color > 16777215) {
+        balik 0
+    }
+    balik _vdk_native_command(app, 5, cx, cy, radius, radius, color, alpha, 0)
+}
+
+f vdk_native_clip(app: angka, x: angka, y: angka, w: angka, h: angka) hasil angka {
+    kalau (w < 0 or h < 0) {
+        balik 0
+    }
+    balik _vdk_native_command(app, 8, x, y, w, h, 0, 255, 0)
+}
+
+f vdk_native_opacity(app: angka, alpha: angka) hasil angka {
+    kalau (alpha < 0 or alpha > 255) {
+        balik 0
+    }
+    balik _vdk_native_command(app, 11, 0, 0, 0, 0, 0, alpha, 0)
+}
+
+f vdk_native_transform(app: angka, tx: angka, ty: angka, scale1000: angka) hasil angka {
+    kalau (scale1000 < 1) {
+        balik 0
+    }
+    balik _vdk_native_command(app, 10, tx, ty, scale1000, scale1000, 0, 255, 0)
+}
+
+f vdk_native_text(app: angka, x: angka, y: angka, codepoint: angka, color: angka, alpha: angka, scale: angka) hasil angka {
+    kalau (codepoint < 32 or codepoint > 126 or alpha < 0 or alpha > 255 or scale < 1) {
+        balik 0
+    }
+    extra := codepoint * 1000 + scale
+    balik _vdk_native_command(app, 6, x, y, 5 * scale, 7 * scale, color, alpha, extra)
+}
+
+f vdk_native_text_measure(codepoint: angka, scale: angka) hasil angka {
+    kalau (codepoint < 32 or codepoint > 126 or scale < 1) {
+        balik 0
+    }
+    balik 6 * scale
+}
+
+f vdk_native_image_create(app: angka, w: angka, h: angka, pixel_ptr: angka, format: angka) hasil angka {
+    kalau (w < 1 or h < 1 or pixel_ptr == 0 or (format != 1 and format != 2)) {
+        balik 0
+    }
+    size := w * h * 8
+    pool := _vdk_native_pool(app)
+    i := 0
+    image_slot := 0
+    selama (i < 16) {
+        image := pool + 4224 + i * 48
+        kalau (mem::baca_u64(image, 40) == 0 and image_slot == 0) {
+            image_slot = i + 1
+        }
+        i = i + 1
+    }
+    kalau (image_slot == 0) {
+        balik 0
+    }
+    kalau (vdk_app_resource_miliki(app, pixel_ptr, size) == 0) {
+        balik 0
+    }
+    image := pool + 4224 + (image_slot - 1) * 48
+    _im0 := mem::tulis_u64(image, 0, image_slot)
+    _im1 := mem::tulis_u64(image, 8, pixel_ptr)
+    _im2 := mem::tulis_u64(image, 16, w)
+    _im3 := mem::tulis_u64(image, 24, h)
+    _im4 := mem::tulis_u64(image, 32, format)
+    _im5 := mem::tulis_u64(image, 40, 1)
+    balik image_slot
+}
+
+f vdk_native_image(app: angka, image_id: angka, x: angka, y: angka, w: angka, h: angka, alpha: angka) hasil angka {
+    pool := _vdk_native_pool(app)
+    kalau (pool == 0 or image_id < 1 or image_id > 16 or w < 0 or h < 0 or alpha < 0 or alpha > 255) {
+        balik 0
+    }
+    image := pool + 4224 + (image_id - 1) * 48
+    kalau (mem::baca_u64(image, 40) != 1) {
+        balik 0
+    }
+    balik _vdk_native_command(app, 7, x, y, w, h, 0, alpha, image_id)
+}
+
+f vdk_native_image_destroy(app: angka, image_id: angka) hasil angka {
+    pool := _vdk_native_pool(app)
+    kalau (pool == 0 or image_id < 1 or image_id > 16) {
+        balik 0
+    }
+    image := pool + 4224 + (image_id - 1) * 48
+    kalau (mem::baca_u64(image, 40) != 1) {
+        balik 0
+    }
+    ptr := mem::baca_u64(image, 8)
+    _di0 := vdk_app_resource_lepas(app, ptr)
+    _di1 := mem::tulis_u64(image, 40, 0)
+    _di2 := mem::tulis_u64(image, 8, 0)
+    balik 1
+}
+
+f _vdk_native_glyph_row(codepoint: angka, row: angka) hasil angka {
+    kalau (codepoint == 65) {
+        kalau (row == 0) balik 14
+        kalau (row == 1) balik 17
+        kalau (row == 2) balik 17
+        kalau (row == 3) balik 31
+        kalau (row == 4) balik 17
+        kalau (row == 5) balik 17
+        balik 17
+    }
+    kalau (codepoint >= 48 and codepoint <= 57) {
+        kalau (row == 0) balik 14
+        kalau (row == 1) balik 17
+        kalau (row == 2) balik 21
+        kalau (row == 3) balik 25
+        kalau (row == 4) balik 17
+        kalau (row == 5) balik 17
+        balik 14
+    }
+    kalau (codepoint >= 97 and codepoint <= 122) {
+        kalau (row == 0) balik 0
+        kalau (row == 1) balik 0
+        kalau (row == 2) balik 14
+        kalau (row == 3) balik 1
+        kalau (row == 4) balik 15
+        kalau (row == 5) balik 17
+        balik 15
+    }
+    balik 0
+}
+
+f vdk_native_frame(app: angka) hasil angka {
+    pool := _vdk_native_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    kalau (mem::baca_u64(pool, 16) != 2) {
+        balik 0
+    }
+    canvas := mem::baca_u64(app, 88)
+    kalau (canvas == 0) {
+        balik 0
+    }
+    count := mem::baca_u64(pool, 0)
+    i := 0
+    opacity := 255
+    selama (i < count) {
+        cmd := pool + 128 + i * 64
+        type := mem::baca_u64(cmd, 0)
+        x := mem::baca_u64(cmd, 8)
+        y := mem::baca_u64(cmd, 16)
+        w := mem::baca_u64(cmd, 24)
+        h := mem::baca_u64(cmd, 32)
+        color := mem::baca_u64(cmd, 40)
+        alpha := mem::baca_u64(cmd, 48)
+        extra := mem::baca_u64(cmd, 56)
+        kalau (alpha < 0) {
+            alpha = 0
+        }
+        kalau (alpha > 255) {
+            alpha = 255
+        }
+        kalau (type == 10) {
+            old_scale := mem::baca_u64(pool, 104)
+            old_tx := mem::baca_u64(pool, 40)
+            old_ty := mem::baca_u64(pool, 48)
+            new_scale := old_scale * w / 1000
+            kalau (new_scale < 1) {
+                new_scale = 1
+            }
+            _t0 := mem::tulis_u64(pool, 104, new_scale)
+            _t1 := mem::tulis_u64(pool, 40, old_tx + old_scale * x / 1000)
+            _t2 := mem::tulis_u64(pool, 48, old_ty + old_scale * y / 1000)
+        } kalau tidak {
+            kalau (type == 11) {
+                opacity = alpha
+            } kalau tidak {
+                kalau (alpha > opacity) {
+                    alpha = opacity
+                }
+                clip_x := mem::baca_u64(pool, 72)
+                clip_y := mem::baca_u64(pool, 80)
+                clip_w := mem::baca_u64(pool, 88)
+                clip_h := mem::baca_u64(pool, 96)
+                transform_scale := mem::baca_u64(pool, 104)
+                transform_tx := mem::baca_u64(pool, 40)
+                transform_ty := mem::baca_u64(pool, 48)
+                kalau (type == 1) {
+                _r0 := kg_kotak_bulat(canvas, clip_x, clip_y, clip_w, clip_h, 0, color, alpha)
+            } kalau tidak {
+                kalau (type == 2) {
+                    _r1 := kg_kotak_bulat(canvas, transform_tx + x * transform_scale / 1000, transform_ty + y * transform_scale / 1000, w * transform_scale / 1000, h * transform_scale / 1000, 0, color, alpha)
+                } kalau tidak {
+                    kalau (type == 3) {
+                        _r2 := kg_kotak_bulat(canvas, transform_tx + x * transform_scale / 1000, transform_ty + y * transform_scale / 1000, w * transform_scale / 1000, h * transform_scale / 1000, extra, color, alpha)
+                    } kalau tidak {
+                        kalau (type == 4) {
+                            lx := x
+                            ly := y
+                            ex := x + w
+                            ey := y + h
+                            kalau (lx > ex) {
+                                tmp := lx
+                                lx = ex
+                                ex = tmp
+                            }
+                            kalau (ly > ey) {
+                                tmp := ly
+                                ly = ey
+                                ey = tmp
+                            }
+                            selama (lx <= ex) {
+                                py := ly
+                                selama (py <= ey) {
+                                    kalau (lx >= clip_x and lx < clip_x + clip_w and py >= clip_y and py < clip_y + clip_h) {
+                                        _r3 := kg_titik_blend(canvas, lx, py, color, alpha)
+                                    }
+                                    py = py + 1
+                                }
+                                lx = lx + 1
+                            }
+                        } kalau tidak {
+                            kalau (type == 5) {
+                                radius := w
+                                yy := y - radius
+                                selama (yy <= y + radius) {
+                                    xx := x - radius
+                                    selama (xx <= x + radius) {
+                                        dx := xx - x
+                                        dy := yy - y
+                                        kalau (dx * dx + dy * dy <= radius * radius) {
+                                            kalau (xx >= clip_x and xx < clip_x + clip_w and yy >= clip_y and yy < clip_y + clip_h) {
+                                                _r4 := kg_titik_blend(canvas, xx, yy, color, alpha)
+                                            }
+                                        }
+                                        xx = xx + 1
+                                    }
+                                    yy = yy + 1
+                                }
+                            } kalau tidak {
+                                kalau (type == 6) {
+                                    codepoint := extra / 1000
+                                    scale := extra % 1000
+                                    kalau (scale < 1) {
+                                        scale = 1
+                                    }
+                                    row := 0
+                                    selama (row < 7) {
+                                        pattern := _vdk_native_glyph_row(codepoint, row)
+                                        col := 0
+                                        selama (col < 5) {
+                                            mask := 1
+                                            shift := 4 - col
+                                            bit := 0
+                                            m := 0
+                                            selama (m < shift) {
+                                                mask = mask * 2
+                                                m = m + 1
+                                            }
+                                            kalau (pattern >= mask) {
+                                                bit = 1
+                                                pattern = pattern - mask
+                                            }
+                                            kalau (bit == 1) {
+                                                sy := 0
+                                                selama (sy < scale) {
+                                                    sx := 0
+                                                    selama (sx < scale) {
+                                                        px := x + col * scale + sx
+                                                        py := y + row * scale + sy
+                                                        kalau (px >= clip_x and px < clip_x + clip_w and py >= clip_y and py < clip_y + clip_h) {
+                                                            _r5 := kg_titik_blend(canvas, px, py, color, alpha)
+                                                        }
+                                                        sx = sx + 1
+                                                    }
+                                                    sy = sy + 1
+                                                }
+                                            }
+                                            col = col + 1
+                                        }
+                                        row = row + 1
+                                    }
+                                } kalau tidak {
+                                    kalau (type == 7) {
+                                        image_id := extra
+                                        image := pool + 4224 + (image_id - 1) * 48
+                                        kalau (mem::baca_u64(image, 40) == 1) {
+                                            src_w := mem::baca_u64(image, 16)
+                                            src_h := mem::baca_u64(image, 24)
+                                            src_ptr := mem::baca_u64(image, 8)
+                                            dst_w := w
+                                            dst_h := h
+                                            kalau (dst_w <= 0) {
+                                                dst_w = src_w
+                                            }
+                                            kalau (dst_h <= 0) {
+                                                dst_h = src_h
+                                            }
+                                            dy := 0
+                                            selama (dy < dst_h) {
+                                                sy := dy * src_h / dst_h
+                                                dx := 0
+                                                selama (dx < dst_w) {
+                                                    sx := dx * src_w / dst_w
+                                                    pixel := mem::baca_u64(src_ptr, (sy * src_w + sx) * 8)
+                                                    pixel_alpha := alpha
+                                                    pixel_rgb := pixel
+                                                    format := mem::baca_u64(image, 32)
+                                                    kalau (format == 2) {
+                                                        pixel_alpha = (pixel / 16777216) % 256
+                                                        pixel_rgb = pixel % 16777216
+                                                        pixel_alpha = pixel_alpha * alpha / 255
+                                                    }
+                                                    px := x + dx
+                                                    py := y + dy
+                                                    kalau (px >= clip_x and px < clip_x + clip_w and py >= clip_y and py < clip_y + clip_h) {
+                                                        _r6 := kg_titik_blend(canvas, px, py, pixel_rgb, pixel_alpha)
+                                                    }
+                                                    dx = dx + 1
+                                                }
+                                                dy = dy + 1
+                                            }
+                                        }
+                                    } kalau tidak {
+                                        kalau (type == 8) {
+                                            clip_left := x
+                                            clip_top := y
+                                            clip_right := x + w
+                                            clip_bottom := y + h
+                                            old_left := mem::baca_u64(pool, 72)
+                                            old_top := mem::baca_u64(pool, 80)
+                                            old_right := old_left + mem::baca_u64(pool, 88)
+                                            old_bottom := old_top + mem::baca_u64(pool, 96)
+                                            kalau (clip_left < old_left) {
+                                                clip_left = old_left
+                                            }
+                                            kalau (clip_top < old_top) {
+                                                clip_top = old_top
+                                            }
+                                            kalau (clip_right > old_right) {
+                                                clip_right = old_right
+                                            }
+                                            kalau (clip_bottom > old_bottom) {
+                                                clip_bottom = old_bottom
+                                            }
+                                            kalau (clip_right > clip_left and clip_bottom > clip_top) {
+                                                _cl0 := mem::tulis_u64(pool, 72, clip_left)
+                                                _cl1 := mem::tulis_u64(pool, 80, clip_top)
+                                                _cl2 := mem::tulis_u64(pool, 88, clip_right - clip_left)
+                                                _cl3 := mem::tulis_u64(pool, 96, clip_bottom - clip_top)
+                                            } kalau tidak {
+                                                _cl4 := mem::tulis_u64(pool, 72, 0)
+                                                _cl5 := mem::tulis_u64(pool, 80, 0)
+                                                _cl6 := mem::tulis_u64(pool, 88, 0)
+                                                _cl7 := mem::tulis_u64(pool, 96, 0)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        }
+        i = i + 1
+    }
+    _nf0 := mem::tulis_u64(pool, 16, 1)
+    balik 1
+}
+
+f vdk_native_frame_from_layout(app: angka) hasil angka {
+    pool := _vdk_native_pool(app)
+    kalau (pool == 0) {
+        balik 0
+    }
+    _fl0 := vdk_native_begin_frame(app)
+    _fl1 := vdk_native_clear(app, 3158064)
+    jumlah := mem::baca_u64(app, 24)
+    i := 1
+    selama (i <= jumlah) {
+        node := _vdk_component_ptr(app, i)
+        kalau (node != 0 and mem::baca_u64(node, 40) == 1 and mem::baca_u64(node, 144) == 1) {
+            x := mem::baca_u64(node, 48)
+            y := mem::baca_u64(node, 56)
+            w := mem::baca_u64(node, 64)
+            h := mem::baca_u64(node, 72)
+            radius := mem::baca_u64(node, 80)
+            theme := mem::baca_u64(node, 88)
+            type := mem::baca_u64(node, 32)
+            color := 3158064
+            kalau (theme == 1) {
+                color = 2105376
+            }
+            color = color + type * 131586
+            kalau (color > 16777215) {
+                color = 16777215
+            }
+            _fl2 := vdk_native_rounded_rect(app, x, y, w, h, radius, color, 255)
+            state_id := mem::baca_u64(node, 96)
+            kalau (state_id > 0) {
+                state := _vdk_state_ptr(app, state_id)
+                kalau (state != 0 and mem::baca_u64(state, 24) == 1) {
+                    state_color := mem::baca_u64(state, 8)
+                    kalau (state_color < 0) {
+                        state_color = 0
+                    }
+                    kalau (state_color > 16777215) {
+                        state_color = 16777215
+                    }
+                    sw := w - 8
+                    sh := h - 8
+                    kalau (sw > 12) {
+                        sw = 12
+                    }
+                    kalau (sh > 12) {
+                        sh = 12
+                    }
+                    kalau (sw > 0 and sh > 0) {
+                        _fl3 := vdk_native_rect(app, x + 4, y + 4, sw, sh, state_color, 255)
+                    }
+                }
+            }
+        }
+        i = i + 1
+    }
+    balik vdk_native_frame(app)
+}
+
+// Vue-Lang UI-Kit: inti/aplikasi
+// Facade runtime aplikasi VDK; API lama tetap tersedia.
+
+f ui_versi_sdk() hasil teks {
+    balik "vueui-1.5.0-dev"
+}
+
+f ui_mode_render_nama(kode: angka) hasil teks {
+    kalau (kode == 1) {
+        balik "vulkan"
+    }
+    kalau (kode == 2) {
+        balik "gles"
+    }
+    balik "perangkat_lunak"
+}
+
+f native_group(ok: angka, id: angka) hasil angka {
+    kalau (ok == 1) {
+        arus::baris("OK")
+        arus::baris(id)
+        balik 0
+    }
+    arus::baris("FAIL")
+    arus::baris(id)
+    balik 1
+}
+
+fu() hasil angka {
+    gagal := 0
+
+    app_init := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    init_start := vdk_app_mulai(app_init)
+    init_result := vdk_native_init(app_init)
+    init_backend := vdk_native_backend(app_init)
+    init_close := vdk_app_tutup(app_init)
+    gagal = gagal + native_group(init_start == 1 and init_result == 1 and init_backend == 3 and init_close == 1, 1)
+
+    app_shutdown := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _shutdown_start := vdk_app_mulai(app_shutdown)
+    _shutdown_init := vdk_native_init(app_shutdown)
+    shutdown_result := vdk_native_shutdown(app_shutdown)
+    shutdown_backend := vdk_native_backend(app_shutdown)
+    shutdown_close := vdk_app_tutup(app_shutdown)
+    gagal = gagal + native_group(shutdown_result == 1 and shutdown_backend == 0 and shutdown_close == 1, 2)
+
+    app_lifecycle := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _lifecycle_start := vdk_app_mulai(app_lifecycle)
+    _lifecycle_init := vdk_native_init(app_lifecycle)
+    lifecycle_begin := vdk_native_begin_frame(app_lifecycle)
+    lifecycle_frame := vdk_native_frame(app_lifecycle)
+    lifecycle_after := vdk_native_frame(app_lifecycle)
+    lifecycle_close := vdk_app_tutup(app_lifecycle)
+    gagal = gagal + native_group(lifecycle_begin == 1 and lifecycle_frame == 1 and lifecycle_after == 0 and lifecycle_close == 1, 3)
+
+    app_viewport := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _viewport_start := vdk_app_mulai(app_viewport)
+    _viewport_init := vdk_native_init(app_viewport)
+    _viewport_begin := vdk_native_begin_frame(app_viewport)
+    _viewport_clear := vdk_native_clear(app_viewport, 0)
+    _viewport_rect := vdk_native_rect(app_viewport, 63, 63, 1, 1, 16711680, 255)
+    viewport_frame := vdk_native_frame(app_viewport)
+    viewport_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_viewport), (63 * 64 + 63) * 8)
+    viewport_close := vdk_app_tutup(app_viewport)
+    gagal = gagal + native_group(viewport_frame == 1 and viewport_pixel == 16711680 and viewport_close == 1, 4)
+
+    app_validation := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _validation_start := vdk_app_mulai(app_validation)
+    _validation_init := vdk_native_init(app_validation)
+    _validation_begin := vdk_native_begin_frame(app_validation)
+    invalid_clear := vdk_native_clear(app_validation, 0 - 1)
+    invalid_rect := vdk_native_rect(app_validation, 8, 8, 4, 4, 16711680, 256)
+    valid_rect := vdk_native_rect(app_validation, 8, 8, 4, 4, 16711680, 255)
+    validation_frame := vdk_native_frame(app_validation)
+    validation_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_validation), (10 * 64 + 10) * 8)
+    validation_close := vdk_app_tutup(app_validation)
+    gagal = gagal + native_group(invalid_clear == 0 and invalid_rect == 0 and valid_rect > 0 and validation_frame == 1 and validation_pixel == 16711680 and validation_close == 1, 5)
+
+    app_rect := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _rect_start := vdk_app_mulai(app_rect)
+    _rect_init := vdk_native_init(app_rect)
+    _rect_begin := vdk_native_begin_frame(app_rect)
+    _rect_clear := vdk_native_clear(app_rect, 0)
+    _rect_draw := vdk_native_rect(app_rect, 8, 8, 8, 8, 16711680, 255)
+    rect_frame := vdk_native_frame(app_rect)
+    rect_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_rect), (12 * 64 + 12) * 8)
+    rect_close := vdk_app_tutup(app_rect)
+    gagal = gagal + native_group(rect_frame == 1 and rect_pixel == 16711680 and rect_close == 1, 6)
+
+    app_rounded := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _rounded_start := vdk_app_mulai(app_rounded)
+    _rounded_init := vdk_native_init(app_rounded)
+    _rounded_begin := vdk_native_begin_frame(app_rounded)
+    _rounded_clear := vdk_native_clear(app_rounded, 0)
+    _rounded_draw := vdk_native_rounded_rect(app_rounded, 8, 8, 12, 12, 4, 65280, 255)
+    rounded_frame := vdk_native_frame(app_rounded)
+    rounded_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_rounded), (14 * 64 + 14) * 8)
+    rounded_corner := mem::baca_u64(vdk_app_pixel_buffer(app_rounded), (8 * 64 + 8) * 8)
+    rounded_close := vdk_app_tutup(app_rounded)
+    gagal = gagal + native_group(rounded_frame == 1 and rounded_pixel == 65280 and rounded_corner == 0 and rounded_close == 1, 7)
+
+    kalau (gagal == 0) {
+        balik 0
+    }
+    balik 1
+}
+

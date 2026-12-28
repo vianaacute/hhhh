@@ -294,7 +294,7 @@ f vdk_app_tutup(app: angka) hasil angka {
     kalau (_vdk_app_valid(app) == 0) {
         balik 0
     }
-    _ev0 := _vdk_event_tutup(app)
+
     _c2 := _vdk_component_tutup_semua(app)
     _w37 := mem::tulis_u64(app, 8, 4)
     jumlah := mem::baca_u64(app, 72)

@@ -1,0 +1,89 @@
+f native_group(ok: angka, id: angka) hasil angka {
+    kalau (ok == 1) {
+        arus::baris("OK")
+        arus::baris(id)
+        balik 0
+    }
+    arus::baris("FAIL")
+    arus::baris(id)
+    balik 1
+}
+
+fu() hasil angka {
+    gagal := 0
+
+    app_init := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    init_start := vdk_app_mulai(app_init)
+    init_result := vdk_native_init(app_init)
+    init_backend := vdk_native_backend(app_init)
+    init_close := vdk_app_tutup(app_init)
+    gagal = gagal + native_group(init_start == 1 and init_result == 1 and init_backend == 3 and init_close == 1, 1)
+
+    app_shutdown := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _shutdown_start := vdk_app_mulai(app_shutdown)
+    _shutdown_init := vdk_native_init(app_shutdown)
+    shutdown_result := vdk_native_shutdown(app_shutdown)
+    shutdown_backend := vdk_native_backend(app_shutdown)
+    shutdown_close := vdk_app_tutup(app_shutdown)
+    gagal = gagal + native_group(shutdown_result == 1 and shutdown_backend == 0 and shutdown_close == 1, 2)
+
+    app_lifecycle := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _lifecycle_start := vdk_app_mulai(app_lifecycle)
+    _lifecycle_init := vdk_native_init(app_lifecycle)
+    lifecycle_begin := vdk_native_begin_frame(app_lifecycle)
+    lifecycle_frame := vdk_native_frame(app_lifecycle)
+    lifecycle_after := vdk_native_frame(app_lifecycle)
+    lifecycle_close := vdk_app_tutup(app_lifecycle)
+    gagal = gagal + native_group(lifecycle_begin == 1 and lifecycle_frame == 1 and lifecycle_after == 0 and lifecycle_close == 1, 3)
+
+    app_viewport := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _viewport_start := vdk_app_mulai(app_viewport)
+    _viewport_init := vdk_native_init(app_viewport)
+    _viewport_begin := vdk_native_begin_frame(app_viewport)
+    _viewport_clear := vdk_native_clear(app_viewport, 0)
+    _viewport_rect := vdk_native_rect(app_viewport, 63, 63, 1, 1, 16711680, 255)
+    viewport_frame := vdk_native_frame(app_viewport)
+    viewport_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_viewport), (63 * 64 + 63) * 8)
+    viewport_close := vdk_app_tutup(app_viewport)
+    gagal = gagal + native_group(viewport_frame == 1 and viewport_pixel == 16711680 and viewport_close == 1, 4)
+
+    app_validation := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _validation_start := vdk_app_mulai(app_validation)
+    _validation_init := vdk_native_init(app_validation)
+    _validation_begin := vdk_native_begin_frame(app_validation)
+    invalid_clear := vdk_native_clear(app_validation, 0 - 1)
+    invalid_rect := vdk_native_rect(app_validation, 8, 8, 4, 4, 16711680, 256)
+    valid_rect := vdk_native_rect(app_validation, 8, 8, 4, 4, 16711680, 255)
+    validation_frame := vdk_native_frame(app_validation)
+    validation_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_validation), (10 * 64 + 10) * 8)
+    validation_close := vdk_app_tutup(app_validation)
+    gagal = gagal + native_group(invalid_clear == 0 and invalid_rect == 0 and valid_rect > 0 and validation_frame == 1 and validation_pixel == 16711680 and validation_close == 1, 5)
+
+    app_rect := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _rect_start := vdk_app_mulai(app_rect)
+    _rect_init := vdk_native_init(app_rect)
+    _rect_begin := vdk_native_begin_frame(app_rect)
+    _rect_clear := vdk_native_clear(app_rect, 0)
+    _rect_draw := vdk_native_rect(app_rect, 8, 8, 8, 8, 16711680, 255)
+    rect_frame := vdk_native_frame(app_rect)
+    rect_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_rect), (12 * 64 + 12) * 8)
+    rect_close := vdk_app_tutup(app_rect)
+    gagal = gagal + native_group(rect_frame == 1 and rect_pixel == 16711680 and rect_close == 1, 6)
+
+    app_rounded := vdk_app_buat(8, 8, 16, 4, 64, 64)
+    _rounded_start := vdk_app_mulai(app_rounded)
+    _rounded_init := vdk_native_init(app_rounded)
+    _rounded_begin := vdk_native_begin_frame(app_rounded)
+    _rounded_clear := vdk_native_clear(app_rounded, 0)
+    _rounded_draw := vdk_native_rounded_rect(app_rounded, 8, 8, 12, 12, 4, 65280, 255)
+    rounded_frame := vdk_native_frame(app_rounded)
+    rounded_pixel := mem::baca_u64(vdk_app_pixel_buffer(app_rounded), (14 * 64 + 14) * 8)
+    rounded_corner := mem::baca_u64(vdk_app_pixel_buffer(app_rounded), (8 * 64 + 8) * 8)
+    rounded_close := vdk_app_tutup(app_rounded)
+    gagal = gagal + native_group(rounded_frame == 1 and rounded_pixel == 65280 and rounded_corner == 0 and rounded_close == 1, 7)
+
+    kalau (gagal == 0) {
+        balik 0
+    }
+    balik 1
+}

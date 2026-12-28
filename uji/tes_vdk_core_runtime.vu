@@ -8,5 +8,14 @@ fu() hasil angka {
     } kalau tidak {
         arus::baris("FAIL:VDK-CORE-RUNTIME")
     }
-    balik rc
+    rc_native := sistem::jalankan("sh uji/vdk_native_phase4.sh")
+    kalau (rc_native == 0) {
+        arus::baris("OK:VDK-NATIVE-PHASE4")
+    } kalau tidak {
+        arus::baris("FAIL:VDK-NATIVE-PHASE4")
+    }
+    kalau (rc == 0 and rc_native == 0) {
+        balik 0
+    }
+    balik 1
 }

@@ -5,7 +5,8 @@ ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 TEST_DIR="$ROOT/sementara/vdk-core-runtime"
 
 if [ -e "$TEST_DIR" ]; then
-    echo "runtime integration test directory already exists: $TEST_DIR" >&2
+    echo "runtime integration test directory already exists    rm -f "$TEST_DIR/sementara/v5_masukan.vu" "$TEST_DIR/sementara/v5_keluaran.elf"
+    rmdir "$TEST_DIR/sementara" "$TEST_DIR" 2>/dev/null || true $TEST_DIR" >&2
     exit 1
 fi
 
@@ -35,7 +36,8 @@ trap cleanup EXIT
         "$ROOT/arsitek-vu/ui-kit/inti/aplikasi/mod.vu" \
         "$ROOT/uji/fixtures/vdk_core_runtime_body.vu"
     do
-        sed '/^[[:space:]]*masukan[[:space:]]/d' "$source"
+        sed '/^[[        rm -f "$TEST_DIR/sementara/v5_masukan.vu" "$TEST_DIR/sementara/v5_keluaran.elf"
+        rmdir "$TEST_DIR/sementara" "$TEST_DIR" 2>/dev/null || truespace:]]*masukan[[:space:]]/d' "$source"
         printf '\n'
     done
 } > "$TEST_DIR/sementara/v5_masukan.vu"
